@@ -19,7 +19,7 @@ ALLOWLIST = "scripts/media-allowlist.txt"
 MAX_ALLOWED_BYTES = 200_000
 
 EXTENSIONS = {
-    "photo": "jpg jpeg png gif webp bmp tif tiff heic heif avif dng raw",
+    "photo": "jpg jpeg png gif webp bmp tif tiff heic heif avif dng cr2 raw",
     "video": "mp4 mov m4v avi mkv webm 3gp mts m2ts mpg mpeg wmv flv",
     "model weights": "tflite lite onnx pt pth ckpt pb h5 keras safetensors weights pte mlmodel bin gguf npy npz ort torchscript",
     "archive": "zip tar gz tgz 7z rar",

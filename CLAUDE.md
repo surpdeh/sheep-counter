@@ -11,6 +11,7 @@ bash scripts/cloud-setup.sh                               # install the Android 
 ./gradlew recordRoborazziDebug                            # redraw the reference screenshots after a design change
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
+python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
 python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
