@@ -20,8 +20,8 @@ MAX_ALLOWED_BYTES = 200_000
 
 EXTENSIONS = {
     "photo": "jpg jpeg png gif webp bmp tif tiff heic heif avif dng raw",
-    "video": "mp4 mov m4v avi mkv webm 3gp mts",
-    "model weights": "tflite lite onnx pt pth ckpt pb h5 keras safetensors weights pte mlmodel",
+    "video": "mp4 mov m4v avi mkv webm 3gp mts m2ts mpg mpeg wmv flv",
+    "model weights": "tflite lite onnx pt pth ckpt pb h5 keras safetensors weights pte mlmodel bin gguf npy npz ort torchscript",
     "archive": "zip tar gz tgz 7z rar",
 }
 BY_EXTENSION = {f".{ext}": kind for kind, exts in EXTENSIONS.items() for ext in exts.split()}
@@ -39,6 +39,10 @@ SIGNATURES = [
     (4, b"ftyp", "photo or video"),
     (0, b"\x1aE\xdf\xa3", "video"),
     (4, b"TFL3", "model weights"),
+    (0, b"PK\x03\x04", "archive"),
+    (0, b"\x1f\x8b", "archive"),
+    (0, b"7z\xbc\xaf\x27\x1c", "archive"),
+    (0, b"Rar!\x1a\x07", "archive"),
 ]
 
 

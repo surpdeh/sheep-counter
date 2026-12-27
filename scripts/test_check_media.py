@@ -54,6 +54,11 @@ class CheckMediaTest(unittest.TestCase):
         self.assertIn("clip.MP4: video", result.stderr)
         self.assertIn("model.tflite: model weights", result.stderr)
 
+    def test_zip_under_another_name_is_rejected(self):
+        self.add("checkpoint.dat", b"PK\x03\x04" + b"\x00" * 32)
+        result = self.check()
+        self.assertIn("checkpoint.dat: archive", result.stderr)
+
     def test_jpeg_added_then_removed_is_found_in_the_range(self):
         base = self.git("rev-parse", "HEAD").strip()
         self.commit("test.jpg", JPEG)

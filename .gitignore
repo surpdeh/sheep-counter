@@ -5,7 +5,7 @@ local.properties
 .kotlin/
 .idea/
 *.iml
-captures/
+/captures/
 __pycache__/
 
 # Keys
@@ -46,6 +46,12 @@ __pycache__/
 *.safetensors
 *.weights
 *.pte
+*.bin
+*.gguf
+*.npy
+*.npz
+*.mpg
+*.mpeg
 *.zip
 *.tar
 *.gz
