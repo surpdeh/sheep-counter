@@ -43,6 +43,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("CI failed", text)
         self.assertIn("look at the run log", text)
 
+    def test_partial_result_file_is_skipped(self):
+        with results('<testcase classname="a.B" name="works"/>') as directory:
+            pathlib.Path(directory, "partial.xml").write_text("")
+            text = report(directory, PASSED)
+        self.assertIn("1 tests ran, 0 failed.", text)
+
 
 if __name__ == "__main__":
     unittest.main()

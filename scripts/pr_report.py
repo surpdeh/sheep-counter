@@ -22,7 +22,12 @@ def read_tests(results_dir):
     """Return (number of tests run, names of the failed ones)."""
     run, failed = 0, set()
     for file in pathlib.Path(results_dir).rglob("*.xml"):
-        for case in ET.parse(file).getroot().iter("testcase"):
+        try:
+            root = ET.parse(file).getroot()
+        except ET.ParseError:
+            # A killed test run can leave a partial file. The job result still fails.
+            continue
+        for case in root.iter("testcase"):
             if case.find("skipped") is not None:
                 continue
             run += 1
