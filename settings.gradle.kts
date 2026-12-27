@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "sheep-counter"
-include(":app", ":counting", ":detect", ":capture", ":feedback", ":testing")
+include(":app", ":counting", ":detect", ":capture", ":feedback", ":testing", ":replay")
