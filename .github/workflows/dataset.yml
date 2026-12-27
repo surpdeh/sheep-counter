@@ -1,0 +1,30 @@
+name: dataset
+
+on:
+  pull_request:
+    paths: ["scripts/*dataset*", ".github/workflows/dataset.yml"]
+  push:
+    branches: [main]
+    paths: ["scripts/*dataset*", ".github/workflows/dataset.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install ffmpeg and the Python packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends ffmpeg
+          pip install -r scripts/dataset-requirements.txt "moto[server]==5.2.7"
+
+      - name: Dataset tool tests
+        run: python3 scripts/test_dataset.py -v

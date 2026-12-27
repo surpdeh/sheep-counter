@@ -10,6 +10,7 @@ bash scripts/cloud-setup.sh                               # install the Android 
 ./gradlew assembleDebug testDebugUnitTest lintDebug       # build, test, lint
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
+python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
 ```
 

@@ -1,0 +1,66 @@
+# Private dataset
+
+Photos and videos of real sheep live in a private Cloudflare R2 bucket, never in git.
+`scripts/dataset.py` puts them there and records where each one came from.
+
+## Set up
+
+1. Install `ffmpeg`, then the Python packages. Use Python 3.12 or later.
+
+   ```
+   python3 -m venv .venv-dataset
+   .venv-dataset/bin/pip install -r scripts/dataset-requirements.txt
+   ```
+
+2. Set these environment variables. Never commit the values.
+
+   | Variable | Value |
+   | --- | --- |
+   | `SHEEP_STORE` | `r2://sheep-counter-data` |
+   | `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+   | `R2_ACCESS_KEY_ID` | From an R2 API token with **Object Read & Write** on this bucket only |
+   | `R2_SECRET_ACCESS_KEY` | From the same token |
+
+To try the tool without R2, set `SHEEP_STORE` to a directory outside the repo.
+
+## Import photos and videos
+
+```
+scripts/dataset.py import *.CR2 *.JPG --source "Roger" --licence "private" --place-type paddock --camera-angle hand
+```
+
+The command takes JPEG, Canon CR2 and MP4 files. You can run it again at any time. It stores each
+file once and finishes any import that was interrupted. Leave out a detail that you don't know.
+To add it later:
+
+```
+scripts/dataset.py describe <start of the hash> --true-count 104
+```
+
+Do not import drone footage. The app is used from hand or gate height.
+
+## Record and rebuild a dataset version
+
+```
+scripts/dataset.py snapshot v1
+scripts/dataset.py rebuild v1 <empty directory>
+```
+
+`snapshot` records the hash of every frame and label in the store. `rebuild` downloads those
+files and stops if any hash differs. A version cannot be changed after it is recorded.
+
+To check that the originals are intact, run `scripts/dataset.py report --verify`.
+
+## What is in the bucket
+
+| Folder | Holds |
+| --- | --- |
+| `originals/` | `<sha256>.<ext>`, byte for byte as received, and `<sha256>.json`, its record |
+| `frames/` | `<sha256 of the original>/<time in ms>.jpg` and `index.json` |
+| `labels/` | Labels. Save a revision under a new name, because dataset versions refer to labels by hash |
+| `reviews/` | Review results |
+| `datasets/` | `<name>.json`, one for each version |
+| `models/` | Model weights |
+
+- Originals keep whatever location the camera wrote. Frames are re-encoded from pixels alone, so they carry no location or other metadata.
+- For a video, the tool looks at a frame every 0.5 seconds (`--every`). It keeps a frame if at least 5% of the picture (`--min-change`) differs from every frame already kept.

@@ -1,0 +1,5 @@
+# Only the dataset tool uses these. None of them ship in the app.
+boto3==1.45.8     # Apache-2.0
+numpy==2.5.3      # BSD-3-Clause
+pillow==13.0.0    # MIT-CMU
+rawpy==0.28.0     # MIT, bundles LibRaw (LGPL-2.1 or CDDL-1.0)
