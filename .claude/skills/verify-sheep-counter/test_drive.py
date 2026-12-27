@@ -39,7 +39,6 @@ class FakePhone:
             r"getprop ro.boot.qemu": "1" if self.emulator else "",
             r"pm path .*": "package:/data/app/base.apk",
             r"sha256sum .*": f"{self.installed}  /data/app/base.apk",
-            r"am start .*": "Status: ok",
             r"pidof .*": "42",
             r".*uiautomator dump.*": SCREEN,
         }

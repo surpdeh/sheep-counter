@@ -157,9 +157,9 @@ def launch(args):
         if "1" not in (shell("getprop ro.boot.qemu"), shell("getprop ro.kernel.qemu")):
             raise Inconclusive("--fresh erases the app's data, so it runs only on an emulator")
         shell(f"pm clear {PACKAGE}")
-    started = shell(f"am start -W -n {PACKAGE}/.app.MainActivity")
-    if "Status: ok" not in started or not shell(f"pidof {PACKAGE} || true"):
-        raise Failed(f"the app did not start:\n{started}")
+    # Not `am start -W`: when the permission dialog covers the app first, -W can wait forever.
+    started = shell(f"am start -n {PACKAGE}/.app.MainActivity 2>&1")
+    wait_until(f"the app did not start:\n{started}", lambda: shell(f"pidof {PACKAGE} || true"))
     print("ok: the app started")
 
 

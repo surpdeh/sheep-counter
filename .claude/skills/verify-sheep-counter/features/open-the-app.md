@@ -26,7 +26,7 @@ drive screenshot live
 drive key home
 adb shell dumpsys activity activities | grep ResumedActivity | tee "$OUT/after-home.txt"
 if grep sheepcounter "$OUT/after-home.txt"; then exit 1; fi
-adb shell am start -W -n io.github.surpdeh.sheepcounter/.app.MainActivity
+adb shell am start -n io.github.surpdeh.sheepcounter/.app.MainActivity
 drive wait "Counting point"
 sleep 10
 drive screenshot back-again
