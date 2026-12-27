@@ -2,10 +2,10 @@ name: dataset
 
 on:
   pull_request:
-    paths: ["scripts/*dataset*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", ".github/workflows/dataset.yml"]
   push:
     branches: [main]
-    paths: ["scripts/*dataset*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", ".github/workflows/dataset.yml"]
 
 permissions:
   contents: read
@@ -30,3 +30,6 @@ jobs:
 
       - name: Dataset tool tests
         run: python3 scripts/test_dataset.py -v
+
+      - name: Label tool tests
+        run: python3 scripts/test_labels.py -v
