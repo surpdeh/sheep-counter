@@ -1,0 +1,52 @@
+# Build output and local setup
+.gradle/
+build/
+local.properties
+.kotlin/
+.idea/
+*.iml
+captures/
+__pycache__/
+
+# Keys
+*.jks
+*.keystore
+.env
+
+# Photos, videos, model weights and archives stay in private storage.
+# scripts/check_media.py enforces this. An allowed fixture needs `git add -f`.
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.gif
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.[hH][eE][iI][cC]
+*.heif
+*.avif
+*.[dD][nN][gG]
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.m4v
+*.avi
+*.mkv
+*.webm
+*.3gp
+*.tflite
+*.lite
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.pb
+*.h5
+*.keras
+*.safetensors
+*.weights
+*.pte
+*.zip
+*.tar
+*.gz
+*.7z
