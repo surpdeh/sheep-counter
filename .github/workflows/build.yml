@@ -116,6 +116,7 @@ jobs:
 
   emulator:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       API_LEVEL: 34
       EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
