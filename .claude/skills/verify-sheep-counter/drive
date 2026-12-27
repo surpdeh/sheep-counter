@@ -1,0 +1,444 @@
+#!/usr/bin/env python3
+"""Launch, drive and check the debug app through `adb`, and collect proof.
+
+Run `drive --help` for the commands. Exit codes: 0 passed, 1 failed, 3 inconclusive.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+import zipfile
+
+SKILL = pathlib.Path(__file__).resolve().parent
+ROOT = SKILL.parents[2]
+FEATURES = SKILL / "features"
+APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+PACKAGE = "io.github.surpdeh.sheepcounter"
+ON_DEVICE = "/data/local/tmp/verify-sheep-counter"
+MIN_SDK = 29
+WAIT_SECONDS = 30
+EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 3}
+BLOCK = re.compile(r"^```sh level-([12])\n(.*?)^```$", re.MULTILINE | re.DOTALL)
+
+
+class Failed(Exception):
+    pass
+
+
+class Inconclusive(Exception):
+    pass
+
+
+def adb(*args, timeout=120):
+    done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    if done.returncode:
+        raise Failed(f"adb {' '.join(args)}: {(done.stderr or done.stdout).decode(errors='replace').strip()}")
+    return done.stdout
+
+
+def shell(command):
+    return adb("shell", command).decode(errors="replace").strip()
+
+
+def evidence_dir():
+    out = pathlib.Path(os.environ.get("OUT", ROOT / "build/evidence/verify/by-hand"))
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def wait_until(what, condition):
+    deadline = time.monotonic() + WAIT_SECONDS
+    while time.monotonic() < deadline:
+        found = condition()
+        if found:
+            return found
+        time.sleep(0.5)
+    raise Failed(f"after {WAIT_SECONDS} seconds, {what}")
+
+
+def screen():
+    """What is on screen, as (names, centre) for each named node. Empty while the screen is moving."""
+    dump = f"{ON_DEVICE}/screen.xml"
+    text = shell(f"mkdir -p {ON_DEVICE}; rm -f {dump}; uiautomator dump {dump} >/dev/null 2>&1; cat {dump} 2>/dev/null || true")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return []
+    nodes = []
+    for node in root.iter("node"):
+        names = [node.get("text"), node.get("content-desc"), node.get("resource-id", "").rpartition("/")[2]]
+        names = [name for name in names if name]
+        if names:
+            left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+            nodes.append((names, ((left + right) // 2, (top + bottom) // 2)))
+    return nodes
+
+
+def describe(nodes):
+    return "\n".join(f"  {' | '.join(names)}" for names, _ in nodes) or "  nothing readable: the screen is moving, or empty"
+
+
+def find(name):
+    seen = []
+
+    def look():
+        seen[:] = screen()
+        return next((centre for names, centre in seen if name in names), None)
+
+    try:
+        return wait_until(f"{name!r} is not on screen", look)
+    except Failed as error:
+        raise Failed(f"{error}. On screen:\n{describe(seen)}") from None
+
+
+def device():
+    """Describe the one connected device, or raise Inconclusive when there is nothing to drive."""
+    if not shutil.which("adb"):
+        raise Inconclusive("adb is not on PATH or in $ANDROID_HOME/platform-tools")
+    lines = adb("devices").decode().splitlines()[1:]
+    ready = [line.split()[0] for line in lines if line.split()[1:] == ["device"]]
+    serial = os.environ.get("ANDROID_SERIAL")
+    if not ready or (serial and serial not in ready):
+        raise Inconclusive(f"{serial or 'no phone or emulator'} is not ready in `adb devices`")
+    if len(ready) > 1 and not serial:
+        raise Inconclusive(f"{len(ready)} devices are connected. Set ANDROID_SERIAL to one of: {', '.join(ready)}")
+    if shell("getprop sys.boot_completed") != "1":
+        raise Inconclusive("the device is still starting")
+    sdk = int(shell("getprop ro.build.version.sdk"))
+    if sdk < MIN_SDK:
+        raise Inconclusive(f"the device has API {sdk}, and the app needs {MIN_SDK}")
+    return f"{shell('getprop ro.product.model')}, API {sdk}"
+
+
+def installed_sha256():
+    path = shell(f"pm path {PACKAGE} || true").removeprefix("package:")
+    return shell(f"sha256sum {path}").split()[0] if path else None
+
+
+def built_sha256():
+    return hashlib.sha256(APK.read_bytes()).hexdigest() if APK.exists() else None
+
+
+def require_this_build():
+    installed = installed_sha256()
+    if not installed:
+        raise Failed("the app is not installed. Run `drive launch`.")
+    if installed != built_sha256():
+        raise Failed("the installed app is not this checkout's build. Run `drive launch`.")
+
+
+def doctor(_):
+    print(f"ok: driving {device()}")
+    require_this_build()
+    print("ok: the installed app is this checkout's build")
+    print(f"ok: the app is {'running' if shell(f'pidof {PACKAGE} || true') else 'not running'}")
+
+
+def launch(args):
+    device()
+    subprocess.run(["./gradlew", "-q", ":app:assembleDebug"], cwd=ROOT, check=True)
+    if installed_sha256() != built_sha256():
+        adb("install", "-r", str(APK), timeout=300)
+    shell(f"am force-stop {PACKAGE}")
+    if args.fresh:
+        if "1" not in (shell("getprop ro.boot.qemu"), shell("getprop ro.kernel.qemu")):
+            raise Inconclusive("--fresh erases the app's data, so it runs only on an emulator")
+        shell(f"pm clear {PACKAGE}")
+    started = shell(f"am start -W -n {PACKAGE}/.app.MainActivity")
+    if "Status: ok" not in started or not shell(f"pidof {PACKAGE} || true"):
+        raise Failed(f"the app did not start:\n{started}")
+    print("ok: the app started")
+
+
+def see(_):
+    print(describe(screen()))
+
+
+def wait(args):
+    find(args.name)
+    print(f"ok: {args.name!r} is on screen")
+
+
+def tap(args):
+    x, y = find(args.name)
+    shell(f"input tap {x} {y}")
+    print(f"ok: tapped {args.name!r} at {x},{y}")
+
+
+def key(args):
+    shell(f"input keyevent KEYCODE_{args.name.upper()}")
+    print(f"ok: pressed {args.name}")
+
+
+def screenshot(args):
+    out = evidence_dir()
+    (out / f"{args.name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+    text = describe(screen())
+    (out / f"{args.name}.txt").write_text(text + "\n")
+    print(f"ok: saved {args.name}.png and {args.name}.txt. On screen:\n{text}")
+
+
+def recorder():
+    """The process id of the screen recording that this script started, if it is still running."""
+    return shell(
+        f"pid=$(cat {ON_DEVICE}/recorder.pid 2>/dev/null) && "
+        "grep -q screenrecord /proc/$pid/cmdline 2>/dev/null && echo $pid || true"
+    )
+
+
+def record(_):
+    if recorder():
+        raise Failed("a recording is already running. `drive stop` saves it.")
+    shell(
+        f"mkdir -p {ON_DEVICE}; "
+        f"screenrecord --time-limit 180 {ON_DEVICE}/recording.mp4 </dev/null >/dev/null 2>&1 & "
+        f"echo $! > {ON_DEVICE}/recorder.pid"
+    )
+    wait_until("the screen recording did not start", recorder)
+    print("ok: recording the screen for at most 180 seconds")
+
+
+def stop(_):
+    save_recording()
+    print("ok: saved recording.mp4")
+
+
+def save_recording():
+    pid = recorder()
+    if pid:
+        shell(f"kill -INT {pid}")
+        wait_until("the screen recording did not stop", lambda: not recorder())
+    adb("pull", f"{ON_DEVICE}/recording.mp4", str(evidence_dir() / "recording.mp4"))
+    shell(f"rm -f {ON_DEVICE}/recording.mp4 {ON_DEVICE}/recorder.pid")
+
+
+def cleanup(_):
+    device()
+    if shell(f"ls {ON_DEVICE}/recording.mp4 2>/dev/null || true"):
+        save_recording()
+    shell(f"am force-stop {PACKAGE}; rm -rf {ON_DEVICE}")
+    print("ok: closed the app and removed the files this skill put on the device")
+
+
+def blocks(feature):
+    """The commands in a feature file, by level."""
+    file = FEATURES / f"{feature}.md"
+    if feature == "README" or not file.exists():
+        raise SystemExit(f"There is no feature {feature!r}. Choose from: {', '.join(all_features())}")
+    return {int(level): commands for level, commands in BLOCK.findall(file.read_text())}
+
+
+def all_features():
+    return sorted(file.stem for file in FEATURES.glob("*.md") if file.stem != "README")
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def run_block(commands, out):
+    env = {**os.environ, "OUT": str(out), "PATH": f"{SKILL}:{os.environ['PATH']}"}
+    with (out / "log.txt").open("w") as log:
+        process = subprocess.Popen(
+            ["bash", "-euxo", "pipefail", "-c", commands],
+            cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+        )
+        for line in process.stdout:
+            log.write(line)
+            print(line, end="", flush=True)
+        return process.wait()
+
+
+def prove_on_device(commands, out):
+    print(f"Driving {device()}")
+    os.environ["OUT"] = str(out)
+    cleanup(None)
+    adb("logcat", "-c")
+    try:
+        code = run_block(commands, out)
+        if code == 0:
+            require_this_build()
+        crashes = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+        if PACKAGE in crashes:
+            (out / "crash.txt").write_text(crashes)
+            raise Failed(f"the app crashed:\n{crashes}")
+        if code:
+            screenshot(argparse.Namespace(name="stopped-here"))
+            (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-t", "1500"))
+        return code
+    finally:
+        cleanup(None)
+
+
+def prove_level(feature, level, commands, out):
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    print(f"=== {feature} level {level}", flush=True)
+    status, reason = "passed", ""
+    try:
+        if commands is None:
+            raise Inconclusive(f"{feature}.md has no level {level} commands")
+        code = prove_on_device(commands, out) if level == 2 else run_block(commands, out)
+        if code == EXIT_CODES["inconclusive"]:
+            raise Inconclusive("a step could not run. The last lines above say which.")
+        if code:
+            raise Failed(f"a step failed with exit code {code}. The last lines above say which.")
+    except Inconclusive as error:
+        status, reason = "inconclusive", str(error)
+    except (Failed, OSError, subprocess.SubprocessError) as error:
+        status, reason = "failed", str(error)
+    result = {
+        "feature": feature,
+        "level": level,
+        "status": status,
+        "reason": reason,
+        "commit": git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else ""),
+    }
+    (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+    if reason:
+        print(reason)
+    print(f"=== {feature} level {level}: {status}", flush=True)
+    return status
+
+
+def worst(statuses):
+    return next((status for status in ("failed", "inconclusive") if status in statuses), "passed")
+
+
+def prove(args):
+    if not args.features and not args.all:
+        raise SystemExit("Name a feature, or pass --all.")
+    base = pathlib.Path(args.out).resolve()
+    statuses = {}
+    for feature in args.features or all_features():
+        available = blocks(feature)
+        levels = [args.level] if args.level else sorted(available)
+        for level in levels:
+            if args.all and level not in available:
+                continue
+            out = base / feature / f"level-{level}"
+            statuses[f"{feature} level {level}"] = prove_level(feature, level, available.get(level), out)
+    print(f"\nEvidence is in {base}")
+    for name, status in statuses.items():
+        print(f"  {name}: {status}")
+    return EXIT_CODES[worst(statuses.values())]
+
+
+def gh(path):
+    done = subprocess.run(["gh", "api", path], capture_output=True)
+    if done.returncode:
+        raise Inconclusive(f"GitHub did not serve {path.partition('?')[0]}: {done.stderr.decode(errors='replace').strip()[:300]}")
+    return done.stdout
+
+
+def ci(args):
+    """Collect the proof that GitHub Actions made for a commit."""
+    repo = "/".join(re.split(r"[/:]", git("remote", "get-url", "origin").removesuffix(".git"))[-2:])
+    commit = git("rev-parse", args.commit)
+    runs = json.loads(gh(f"repos/{repo}/actions/workflows/build.yml/runs?head_sha={commit}&per_page=1"))["workflow_runs"]
+    if not runs:
+        raise Inconclusive(f"there is no build run for {commit[:7]}. Push it to a pull request first.")
+    run = runs[0]
+    print(f"Run {run['html_url']}")
+    if run["status"] != "completed":
+        raise Inconclusive(f"the run is {run['status']}. Read it again when it has finished.")
+    out = ROOT / "build/evidence/ci" / commit[:7]
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    statuses = {}
+    for job in json.loads(gh(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"))["jobs"]:
+        print(f"Job {job['name']}: {job['conclusion']}")
+        level = {"build": 1, "emulator": 2}.get(job["name"])
+        if level:
+            log = gh(f"repos/{repo}/actions/jobs/{job['id']}/logs").decode(errors="replace")
+            for feature in args.features or all_features():
+                if level in blocks(feature):
+                    text, statuses[f"{feature} level {level}"] = transcript(log, feature, level)
+                    (out / f"{feature}-level-{level}.txt").write_text(text)
+    pictures = "saved"
+    for artifact in json.loads(gh(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100"))["artifacts"]:
+        if artifact["name"].startswith("verification-level-"):
+            print(f"Files {run['html_url']}/artifacts/{artifact['id']}")
+            try:
+                data = gh(f"repos/{repo}/actions/artifacts/{artifact['id']}/zip")
+                zipfile.ZipFile(io.BytesIO(data)).extractall(out / artifact["name"])
+            except Inconclusive:
+                pictures = (
+                    "inconclusive. This machine could not download them, so nobody has looked at them here. "
+                    "The transcripts still list what was on each screen."
+                )
+    print(f"\nTranscripts are in {out}")
+    for name, status in statuses.items():
+        print(f"  {name}: {status}")
+    print(f"  screenshots and recordings: {pictures}")
+    return EXIT_CODES[worst(statuses.values())]
+
+
+def transcript(log, feature, level):
+    """The part of a job's log that proves one feature, and its status."""
+    lines = [re.sub(r"^\S+Z ", "", line) for line in log.splitlines()]
+    start = f"=== {feature} level {level}"
+    if start not in lines:
+        return "The run did not reach this feature.\n", "inconclusive"
+    section = lines[lines.index(start):]
+    for at, line in enumerate(section):
+        if line.startswith(f"{start}: "):
+            return "\n".join(section[:at + 1]) + "\n", line.removeprefix(f"{start}: ")
+    return "\n".join(section) + "\n", "inconclusive"
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="drive", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True, metavar="command")
+
+    def command(function, text, **arguments):
+        sub = commands.add_parser(function.__name__, help=text, description=text)
+        sub.set_defaults(run=function)
+        for name, options in arguments.items():
+            sub.add_argument(options.pop("flag", name), **options)
+
+    name = {"help": "a text, description or resource id, exactly as `see` prints it"}
+    command(doctor, "check the device and the installed build, and change nothing")
+    command(launch, "build, install and open the app",
+            fresh={"flag": "--fresh", "action": "store_true", "help": "erase the app's data first (emulator only)"})
+    command(see, "print the names on screen")
+    command(wait, "wait for a name to be on screen", name=dict(name))
+    command(tap, "wait for a name, then tap it", name=dict(name))
+    command(key, "press a key", name={"help": "home, back, sleep, wakeup, ..."})
+    command(screenshot, "save a picture of the screen and the names on it", name={"help": "file name, without an extension"})
+    command(record, "start recording the screen")
+    command(stop, "stop recording and save recording.mp4")
+    command(cleanup, "close the app and remove this skill's files from the device")
+    features = {"nargs": "*", "metavar": "feature", "help": "a file name in features/, without .md"}
+    command(prove, "run the commands in the feature files and save proof",
+            features=dict(features),
+            all={"flag": "--all", "action": "store_true"},
+            level={"flag": "--level", "type": int, "choices": [1, 2], "help": "1 is this computer, 2 is a phone or emulator"},
+            out={"flag": "--out", "default": str(ROOT / "build/evidence/verify")})
+    command(ci, "collect the proof that GitHub Actions made for a commit",
+            features=dict(features),
+            commit={"flag": "--commit", "default": "HEAD"})
+    args = parser.parse_args()
+    if "ANDROID_HOME" in os.environ:
+        os.environ["PATH"] += f":{os.environ['ANDROID_HOME']}/platform-tools"
+    try:
+        return args.run(args) or 0
+    except Inconclusive as error:
+        print(f"INCONCLUSIVE: {error}", file=sys.stderr)
+        return EXIT_CODES["inconclusive"]
+    except (Failed, subprocess.SubprocessError) as error:
+        print(f"FAILED: {error}", file=sys.stderr)
+        return EXIT_CODES["failed"]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

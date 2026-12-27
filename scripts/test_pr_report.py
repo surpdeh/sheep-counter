@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import pathlib
 import tempfile
 import unittest
@@ -24,6 +25,15 @@ class ReportTest(unittest.TestCase):
         self.assertIn("1 tests ran, 0 failed.", text)
         self.assertIn("[Debug APK](https://example/apk)", text)
         self.assertNotIn("Screenshot", text)
+
+    def test_each_feature_has_one_row(self):
+        with results() as directory:
+            for level, status in (1, "passed"), (2, "inconclusive"):
+                folder = pathlib.Path(directory, f"verification-level-{level}", "save", f"level-{level}")
+                folder.mkdir(parents=True)
+                (folder / "result.json").write_text(json.dumps({"feature": "save", "level": level, "status": status}))
+            text = report(directory, PASSED)
+        self.assertIn("| `save` | passed | inconclusive |", text)
 
     def test_failed_test_is_named(self):
         with results(
