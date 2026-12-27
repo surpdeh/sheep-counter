@@ -123,6 +123,12 @@ class DriveTest(unittest.TestCase):
         self.assertEqual(self.prove("false\ntrue")[:2], (1, "failed"))
         self.assertEqual(self.prove("exit 3")[:2], (3, "inconclusive"))
 
+    def test_a_known_gap_is_shown_beside_the_pass(self):
+        self.connect()
+        code, status, output = self.prove("drive gap 'counts 0, not 2 (#12)'", level=1)
+        self.assertEqual((code, status), (0, "passed"))
+        self.assertIn("save level 1: passed\n    known gap: counts 0, not 2 (#12)", output)
+
     def test_a_proof_with_the_wrong_build_fails(self):
         self.connect(installed="old-build")
         self.assertEqual(self.prove("true")[:2], (1, "failed"))

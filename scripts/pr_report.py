@@ -38,11 +38,16 @@ def read_tests(results_dir):
     return run, sorted(failed)
 
 
+def describe(proof):
+    gaps = len(proof["known_gaps"])
+    return proof["status"] + (f", {gaps} known gap{'s' if gaps > 1 else ''}" if gaps else "")
+
+
 def read_proofs(results_dir):
     features = {}
     for file in pathlib.Path(results_dir).rglob("result.json"):
         proof = json.loads(file.read_text())
-        features.setdefault(proof["feature"], {})[proof["level"]] = proof["status"]
+        features.setdefault(proof["feature"], {})[proof["level"]] = describe(proof)
     return sorted(features.items())
 
 

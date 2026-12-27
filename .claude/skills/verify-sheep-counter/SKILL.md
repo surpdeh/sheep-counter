@@ -12,7 +12,8 @@ in each new shell.
 export PATH="$PWD/.claude/skills/verify-sheep-counter:$PATH"
 drive prove --all        # run every feature's commands and save proof
 drive prove open-the-app # one feature
-drive ci                 # read the proof that GitHub Actions made for HEAD
+drive ci                 # collect the proof that GitHub Actions made for HEAD
+drive ci --commit 383fd3d replay-a-clip # another commit, one feature
 drive --help
 ```
 
@@ -25,7 +26,8 @@ blocks are the commands that `drive prove` and GitHub Actions run, so the map ca
 | 2 | An emulator or phone that `adb devices` lists | `drive prove --level 2 --all` |
 | 2, from a Claude cloud machine | The GitHub Actions emulator, on every PR | Push, wait for the run, then `drive ci` |
 
-A Claude cloud machine cannot run the emulator. Do not install one there.
+A Claude cloud machine cannot run the emulator. Do not install one there. `drive doctor`, `drive launch` and
+`drive cleanup` say **inconclusive** there, because there is no device. That is expected, and there is nothing to clean up.
 
 ## Results
 
@@ -36,6 +38,7 @@ A Claude cloud machine cannot run the emulator. Do not install one there.
 | 3 | Inconclusive. A step could not run. |
 
 Report **inconclusive** as inconclusive. It is never a pass, and a level 1 pass does not stand in for level 2.
+A **known gap** under a pass is a wrong result that an open issue will fix. Report it with the pass.
 
 ## Launch
 
@@ -79,7 +82,8 @@ drive stop                   # recording.mp4
 
 - `drive prove` saves to `build/evidence/verify/<feature>/level-<n>/`: `log.txt`, `result.json` and whatever the
   commands save in `$OUT`. A failure adds `stopped-here.png` and `logcat.txt`, or `crash.txt`.
-- `drive ci` saves to `build/evidence/ci/<commit>/`.
+- `drive ci` saves to `build/evidence/ci/<commit>/`. The transcripts are `<feature>-level-<n>.txt`. The files that
+  `drive prove` saved on GitHub are in `verification-level-<n>/<feature>/level-<n>/`.
 - Commands that you run by hand save to `$OUT`, or `build/evidence/verify/by-hand/`.
 
 A proof has to:
@@ -88,9 +92,15 @@ A proof has to:
 2. Show the action and the result, not only the last screen.
 3. Check what the screen does not show, such as a saved file or a tally that survives a restart.
 4. Name the commit. `result.json` has it, and `-dirty` means that uncommitted changes were in the build.
+   For a PR, GitHub Actions builds that commit merged into `main`.
 
-Look at the pictures before you say how a screen looks. `drive ci` says when it could not download them.
-In that case the look is inconclusive, and the PR links the files so that Roger can check.
+Look at the pictures before you say how a screen looks. To look at a recording, turn it into one picture:
+
+```
+ffmpeg -i recording.mp4 -vf "fps=1,scale=240:-1,tile=8x3" -frames:v 1 /tmp/recording.png
+```
+
+`drive ci` says when it could not download the pictures. In that case the look is inconclusive, and the PR links the files so that Roger can check.
 
 Evidence from a real phone can show real sheep. Never attach it to an issue or a PR.
 

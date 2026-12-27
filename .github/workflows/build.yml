@@ -70,6 +70,8 @@ jobs:
           bash scripts/check-release.sh
 
       - name: Prove the features that need no emulator
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
           .claude/skills/verify-sheep-counter/drive prove --level 1 --all
@@ -165,6 +167,8 @@ jobs:
           script: echo "Snapshot created"
 
       - name: Test and launch on the emulator
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.API_LEVEL }}

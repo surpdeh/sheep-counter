@@ -15,7 +15,7 @@ mkdir -p "$out"
 colours="$(mktemp)"
 trap 'rm -f "$colours"' EXIT
 
-./gradlew :app:assembleDebug
+./gradlew -q :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell run-as "$package" mkdir -p files
 adb push "$clip" "/data/local/tmp/$name"

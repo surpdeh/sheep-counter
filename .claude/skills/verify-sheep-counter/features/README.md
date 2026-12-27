@@ -27,4 +27,5 @@ An H1 title, one paragraph on what the user gets, then four H2 sections in this 
 - Wait for a name, never for a fixed time.
 - To check that something is absent, write `if <command>; then exit 1; fi`. Bash does not stop at a failed `! <command>`.
 - Give every sub-feature a check that fails when the behaviour breaks. If a check cannot run, say so in `Gotchas`.
-- Never weaken a check to make it pass.
+- Never weaken a check to make it pass. If a result is wrong today and an issue will fix it, check for exactly that
+  wrong result and add `drive gap "<what is wrong> (#<issue>)"`. The gap then shows beside the result everywhere.

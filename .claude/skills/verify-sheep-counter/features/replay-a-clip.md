@@ -5,8 +5,8 @@ Users of the release app never see it.
 
 ## Sub-features
 
-- `replay-play` shows every frame of the clip, with its boxes in the right colours.
-- `replay-end` says that the replay finished and how many frames it had.
+- `replay-play` shows the clip playing, with its red, blue and yellow boxes.
+- `replay-end` says that the replay finished and how many frames the video reader delivered.
 
 ## How to get to it (user POV)
 
@@ -24,6 +24,8 @@ drive screenshot finished
 ## Gotchas
 
 - `drive see` prints nothing while a clip plays, because Android cannot read a screen that keeps changing.
+- The proof does not show that all 113 frames were drawn. The emulator and its recorder skip some.
+- The clip ends on an empty frame, so `finished.png` has no boxes. Look at `replay.mp4` for them.
 - `replay-on-device.sh` makes its own recording, `replay.mp4`. Do not run `drive record` at the same time.
 - The replay shows the clip only. It does not count yet, so it proves nothing about the tally.
 - Give it no real sheep video on GitHub Actions. The evidence there is public.

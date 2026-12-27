@@ -31,9 +31,9 @@ class ReportTest(unittest.TestCase):
             for level, status in (1, "passed"), (2, "inconclusive"):
                 folder = pathlib.Path(directory, f"verification-level-{level}", "save", f"level-{level}")
                 folder.mkdir(parents=True)
-                (folder / "result.json").write_text(json.dumps({"feature": "save", "level": level, "status": status}))
+                (folder / "result.json").write_text(json.dumps({"feature": "save", "level": level, "status": status, "known_gaps": ["x"] * (level == 1)}))
             text = report(directory, PASSED)
-        self.assertIn("| `save` | passed | inconclusive |", text)
+        self.assertIn("| `save` | passed, 1 known gap | inconclusive |", text)
 
     def test_failed_test_is_named(self):
         with results(

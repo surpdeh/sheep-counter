@@ -26,6 +26,7 @@ PACKAGE = "io.github.surpdeh.sheepcounter"
 ON_DEVICE = "/data/local/tmp/verify-sheep-counter"
 MIN_SDK = 29
 WAIT_SECONDS = 30
+GAP = "known gap: "
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 3}
 BLOCK = re.compile(r"^```sh level-([12])\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 
@@ -105,8 +106,10 @@ def require_ready_device():
     lines = adb("devices").decode().splitlines()[1:]
     ready = [line.split()[0] for line in lines if line.split()[1:] == ["device"]]
     serial = os.environ.get("ANDROID_SERIAL")
-    if not ready or (serial and serial not in ready):
-        raise Inconclusive(f"{serial or 'no phone or emulator'} is not ready in `adb devices`")
+    if not ready:
+        raise Inconclusive("`adb devices` lists no phone or emulator that is ready")
+    if serial and serial not in ready:
+        raise Inconclusive(f"ANDROID_SERIAL is {serial}, which is not ready in `adb devices`")
     if len(ready) > 1 and not serial:
         raise Inconclusive(f"{len(ready)} devices are connected. Set ANDROID_SERIAL to one of: {', '.join(ready)}")
     if shell("getprop sys.boot_completed") != "1":
@@ -185,6 +188,12 @@ def screenshot(args):
     print(f"ok: saved {args.name}.png and {args.name}.txt. On screen:\n{text}")
 
 
+def gap(args):
+    with (evidence_dir() / "known-gaps.txt").open("a") as file:
+        file.write(args.text + "\n")
+    print(GAP + args.text)
+
+
 def recording_pid():
     return shell(
         f"pid=$(cat {ON_DEVICE}/recorder.pid 2>/dev/null) && "
@@ -249,6 +258,8 @@ def run_block(commands, out):
             cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
         )
         for line in process.stdout:
+            if line.startswith("Picked up "):  # Java repeats its options at every start.
+                continue
             log.write(line)
             print(line, end="", flush=True)
         return process.wait()
@@ -292,18 +303,28 @@ def prove_level(feature, level, commands, out):
         status, reason = "inconclusive", str(error)
     except (Failed, OSError, subprocess.SubprocessError) as error:
         status, reason = "failed", str(error)
+    gaps_file = out / "known-gaps.txt"
     result = {
         "feature": feature,
         "level": level,
         "status": status,
         "reason": reason,
-        "commit": git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else ""),
+        "known_gaps": gaps_file.read_text().splitlines() if gaps_file.exists() else [],
+        "commit": os.environ.get("COMMIT") or git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain") else ""),
     }
     (out / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     if reason:
         print(reason)
     print(f"=== {feature} level {level}: {status}", flush=True)
-    return status
+    return status, result["known_gaps"]
+
+
+def summarise(proofs):
+    for name, (status, gaps) in proofs.items():
+        print(f"  {name}: {status}")
+        for text in gaps:
+            print(f"    {GAP}{text}")
+    return EXIT_CODES[worst([status for status, _ in proofs.values()])]
 
 
 def worst(statuses):
@@ -314,7 +335,7 @@ def prove(args):
     if not args.features and not args.all:
         raise SystemExit("Name a feature, or pass --all.")
     base = pathlib.Path(args.out).resolve()
-    statuses = {}
+    proofs = {}
     for feature in args.features or all_features():
         available = commands_by_level(feature)
         levels = [args.level] if args.level else sorted(available)
@@ -322,11 +343,9 @@ def prove(args):
             if args.all and level not in available:
                 continue
             out = base / feature / f"level-{level}"
-            statuses[f"{feature} level {level}"] = prove_level(feature, level, available.get(level), out)
+            proofs[f"{feature} level {level}"] = prove_level(feature, level, available.get(level), out)
     print(f"\nEvidence is in {base}")
-    for name, status in statuses.items():
-        print(f"  {name}: {status}")
-    return EXIT_CODES[worst(statuses.values())]
+    return summarise(proofs)
 
 
 def gh(path):
@@ -347,9 +366,8 @@ def ci(args):
     if run["status"] != "completed":
         raise Inconclusive(f"the run is {run['status']}. Read it again when it has finished.")
     out = ROOT / "build/evidence/ci" / commit[:7]
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
-    statuses = {}
+    out.mkdir(parents=True, exist_ok=True)
+    proofs = {}
     for job in json.loads(gh(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"))["jobs"]:
         print(f"Job {job['name']}: {job['conclusion']}")
         level = {"build": 1, "emulator": 2}.get(job["name"])
@@ -357,7 +375,9 @@ def ci(args):
             log = gh(f"repos/{repo}/actions/jobs/{job['id']}/logs").decode(errors="replace")
             for feature in args.features or all_features():
                 if level in commands_by_level(feature):
-                    text, statuses[f"{feature} level {level}"] = transcript(log, feature, level)
+                    text, status = transcript(log, feature, level)
+                    gaps = [line.removeprefix(GAP) for line in text.splitlines() if line.startswith(GAP)]
+                    proofs[f"{feature} level {level}"] = status, gaps
                     (out / f"{feature}-level-{level}.txt").write_text(text)
     pictures = "saved"
     for artifact in json.loads(gh(f"repos/{repo}/actions/runs/{run['id']}/artifacts?per_page=100"))["artifacts"]:
@@ -365,6 +385,7 @@ def ci(args):
             print(f"Files {run['html_url']}/artifacts/{artifact['id']}")
             try:
                 data = gh(f"repos/{repo}/actions/artifacts/{artifact['id']}/zip")
+                shutil.rmtree(out / artifact["name"], ignore_errors=True)
                 zipfile.ZipFile(io.BytesIO(data)).extractall(out / artifact["name"])
             except Inconclusive:
                 pictures = (
@@ -372,10 +393,9 @@ def ci(args):
                     "The transcripts still list what was on each screen."
                 )
     print(f"\nTranscripts are in {out}")
-    for name, status in statuses.items():
-        print(f"  {name}: {status}")
+    code = summarise(proofs)
     print(f"  screenshots and recordings: {pictures}")
-    return EXIT_CODES[worst(statuses.values())]
+    return code
 
 
 def transcript(log, feature, level):
@@ -394,8 +414,8 @@ def main():
     parser = argparse.ArgumentParser(prog="drive", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True, metavar="command")
 
-    def command(function, text, **arguments):
-        sub = commands.add_parser(function.__name__, help=text, description=text)
+    def command(function, summary, **arguments):
+        sub = commands.add_parser(function.__name__, help=summary, description=summary)
         sub.set_defaults(run=function)
         for name, options in arguments.items():
             sub.add_argument(options.pop("flag", name), **options)
@@ -411,6 +431,7 @@ def main():
     command(screenshot, "save a picture of the screen and the names on it", name={"help": "file name, without an extension"})
     command(record, "start recording the screen")
     command(stop, "stop recording and save recording.mp4")
+    command(gap, "record a known wrong result next to the proof", text={"help": "what is wrong, and the issue that fixes it"})
     command(cleanup, "close the app and remove this skill's files from the device")
     features = {"nargs": "*", "metavar": "feature", "help": "a file name in features/, without .md"}
     command(prove, "run the commands in the feature files and save proof",
