@@ -29,6 +29,7 @@ ON_DEVICE = "/data/local/tmp/verify-sheep-counter"
 MIN_SDK = 29
 WAIT_SECONDS = 30
 BLOCK_SECONDS = 900
+CLEAR_SECONDS = 3
 GAP = "known gap: "
 EXIT_CODES = {"passed": 0, "failed": 1, "inconclusive": 3}
 BLOCK = re.compile(r"^```sh level-([12])\n(.*?)^```$", re.MULTILINE | re.DOTALL)
@@ -157,7 +158,9 @@ def launch(args):
         if "1" not in (shell("getprop ro.boot.qemu"), shell("getprop ro.kernel.qemu")):
             raise Inconclusive("--fresh erases the app's data, so it runs only on an emulator")
         shell(f"pm clear {PACKAGE}")
-    # Not `am start -W`: when the permission dialog covers the app first, -W can wait forever.
+        # About a second after the clear, Android kills what is left of the old task, and a new launch with it.
+        time.sleep(CLEAR_SECONDS)
+    # Not `am start -W`: it can wait forever for an app that Android has killed.
     started = shell(f"am start -n {PACKAGE}/.app.MainActivity 2>&1")
     wait_until(f"the app did not start:\n{started}", lambda: shell(f"pidof {PACKAGE} || true"))
     print("ok: the app started")

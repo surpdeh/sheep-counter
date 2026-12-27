@@ -53,6 +53,7 @@ class DriveTest(unittest.TestCase):
         for name, value in {
             "FEATURES": self.folder / "features",
             "WAIT_SECONDS": 0.1,
+            "CLEAR_SECONDS": 0,
             "built_sha256": lambda: "this-build",
         }.items():
             self.patch(drive, name, value)
