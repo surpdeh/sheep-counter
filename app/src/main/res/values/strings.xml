@@ -2,4 +2,57 @@
 <resources>
     <string name="app_name">Sheep counter</string>
     <string name="placeholder">Sheep counter</string>
+
+    <string name="save_tally">Save tally</string>
+    <string name="tallies">Tallies</string>
+    <string name="record">Record</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="feedback">Feedback</string>
+
+    <string name="subtract_one">−1</string>
+    <string name="subtract_one_description">Subtract one</string>
+    <string name="add_one">+1</string>
+    <string name="add_one_description">Add one</string>
+    <string name="reset">Reset</string>
+    <string name="objects_counted">Objects counted</string>
+    <string name="corrected">Corrected %1$s</string>
+
+    <string name="counting_point">Counting point</string>
+    <string name="recording_time">Recording %1$s</string>
+    <string name="waiting_for_movement">Waiting for movement</string>
+    <string name="moving_right">Moving right</string>
+    <string name="moving_down_right">Moving down and right</string>
+    <string name="moving_down">Moving down</string>
+    <string name="moving_down_left">Moving down and left</string>
+    <string name="moving_left">Moving left</string>
+    <string name="moving_up_left">Moving up and left</string>
+    <string name="moving_up">Moving up</string>
+    <string name="moving_up_right">Moving up and right</string>
+
+    <string name="camera_permission_title">Camera access is off</string>
+    <string name="camera_permission_body">Sheep counter needs the camera to count. It only saves video when you tap Record.</string>
+    <string name="camera_permission_action">Allow camera</string>
+    <string name="camera_unavailable_title">Camera unavailable</string>
+    <string name="camera_unavailable_body">Another app may be using it. Close that app, then try again.</string>
+    <string name="camera_unavailable_action">Try again</string>
+
+    <string name="camera">Camera</string>
+    <string name="back_to_camera">Back to camera</string>
+
+    <string name="saved_tallies">Saved tallies</string>
+    <string name="counted">Counted %1$s</string>
+    <string name="counted_and_corrected">Counted %1$s, corrected %2$s</string>
+    <string name="no_tallies_title">No saved tallies yet</string>
+    <string name="no_tallies_body">Tap Save tally on the camera screen to keep a count here.</string>
+
+    <string name="send_feedback">Send feedback</string>
+    <string name="feedback_question">What went wrong?</string>
+    <string name="feedback_public_note">Your comment and the count data are posted publicly on GitHub.</string>
+    <string name="feedback_video">Video to attach</string>
+    <string name="feedback_video_detail">%1$s, %2$s counted</string>
+    <string name="feedback_video_private">The video stays private.</string>
+    <string name="duration_minutes_seconds">%1$d min %2$d s</string>
+    <string name="duration_seconds">%1$d s</string>
+    <string name="feedback_queued">Feedback queued</string>
+    <string name="feedback_queued_body">It will upload when the phone has a signal. You can keep counting.</string>
 </resources>
