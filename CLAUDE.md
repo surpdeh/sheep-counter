@@ -8,6 +8,7 @@ The plan overview is issue #1. Each piece of work is its own issue.
 ```
 bash scripts/cloud-setup.sh                               # install the Android SDK once
 ./gradlew assembleDebug testDebugUnitTest lintDebug       # build, test, lint
+./gradlew recordRoborazziDebug                            # redraw the reference screenshots after a design change
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
 python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
@@ -33,6 +34,8 @@ bash scripts/check-release.sh                             # no replay entry poin
 - Counting code is pure Kotlin with no `android.*` imports, so it is tested without a phone.
 - Hardware sits behind `FrameSource`, `Detector` and `Clock` in `counting`.
 - Frame timestamps (`FrameTime`) are the time base, never the wall clock. `Clock` only dates saved records.
+- Screens take a state object and callbacks. Every state is listed in `SampleScreen`, which feeds the previews and the
+  screenshot tests. A new state goes there, and its screenshots go in `scripts/media-allowlist.txt`.
 - Versions live in `gradle/libs.versions.toml`. `minSdk` is 29 (Android 10). The reference phone is a Galaxy S22 Ultra.
 
 ## Privacy
