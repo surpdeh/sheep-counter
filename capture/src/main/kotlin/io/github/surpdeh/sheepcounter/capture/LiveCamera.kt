@@ -56,7 +56,6 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
         .setResolutionSelector(fullPicture(FrameSize))
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-        .setOutputImageRotationEnabled(true)
         .build()
     private val displays = context.getSystemService(DisplayManager::class.java)
     private var shownIn: PreviewView? = null
@@ -93,8 +92,12 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
         var last: FrameTime? = null
         analysis.setAnalyzer(frameExecutor) { image ->
             val frame = image.use {
+                // CameraX can turn the picture itself, but then CameraX 1.7.0 combines sensorToBufferTransformMatrix
+                // in the wrong order, and it only fits a sensor of the same size as the frame.
                 val info = it.imageInfo
-                CameraFrame(FrameTime(info.timestamp), it.toBitmap(), info.sensorToBufferTransformMatrix)
+                val turn = turnUpright(Size(it.width, it.height), info.rotationDegrees)
+                val sensorToFrame = Matrix(info.sensorToBufferTransformMatrix).apply { postConcat(turn) }
+                CameraFrame(FrameTime(info.timestamp), it.toBitmap().turned(info.rotationDegrees), sensorToFrame)
             }
             if (last.let { it == null || frame.time > it }) {
                 last = frame.time

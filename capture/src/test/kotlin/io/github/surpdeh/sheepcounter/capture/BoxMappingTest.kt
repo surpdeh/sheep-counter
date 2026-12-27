@@ -47,6 +47,23 @@ class BoxMappingTest {
         }
     }
 
+    /** The frame is smaller than the sensor, so turning before scaling would put boxes in the wrong place. */
+    @Test
+    fun `a turned frame keeps its place on the sensor`() {
+        val buffer = Size(1280, 960)
+        val sheep = RectF(1500f, 1000f, 1900f, 1200f)
+        for (degrees in listOf(0, 90, 180, 270)) {
+            val frame = if (degrees % 180 == 0) buffer else Size(960, 1280)
+            val sensorToFrame = sensorTo(buffer, 0f).apply { postConcat(turnUpright(buffer, degrees)) }
+            val actual = RectF(sheep).also(sensorToFrame::mapRect)
+            val expected = RectF(sheep).also(sensorTo(frame, degrees.toFloat())::mapRect)
+            assertEquals("turned $degrees", expected.left, actual.left, 1e-2f)
+            assertEquals("turned $degrees", expected.top, actual.top, 1e-2f)
+            assertEquals("turned $degrees", expected.right, actual.right, 1e-2f)
+            assertEquals("turned $degrees", expected.bottom, actual.bottom, 1e-2f)
+        }
+    }
+
     @Test
     fun `a box beside the visible part of the picture is left out`() {
         val frame = Size(1280, 960)

@@ -18,3 +18,10 @@ internal fun BoundingBox.moved(frame: Size, sensorToFrame: Matrix, view: Size, s
     if (!area.intersects(0f, 0f, view.width.toFloat(), view.height.toFloat())) return null
     return BoundingBox(area.left / view.width, area.top / view.height, area.right / view.width, area.bottom / view.height)
 }
+
+/** Turns a picture of [size] clockwise, and puts its new top left corner back at the origin. */
+internal fun turnUpright(size: Size, degrees: Int) = Matrix().apply {
+    postRotate(degrees.toFloat())
+    val area = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat()).also(::mapRect)
+    postTranslate(-area.left, -area.top)
+}

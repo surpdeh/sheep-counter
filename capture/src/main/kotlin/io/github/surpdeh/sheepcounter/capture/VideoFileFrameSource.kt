@@ -135,7 +135,7 @@ class VideoFileFrameSource(
     }
 }
 
-private fun Bitmap.turned(degrees: Int): Bitmap =
+internal fun Bitmap.turned(degrees: Int): Bitmap =
     if (degrees == 0) this else Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
 private fun Image.toBitmap(colours: YuvToRgb): Bitmap {
