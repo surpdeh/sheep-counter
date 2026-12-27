@@ -20,7 +20,7 @@ import io.github.surpdeh.sheepcounter.detect.YoloDetector
 import io.github.surpdeh.sheepcounter.detect.YoloModel
 import io.github.surpdeh.sheepcounter.testing.Agreement
 import org.junit.After
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +51,7 @@ class LiveDetectionTest {
                     UiAutomation.ROTATION_FREEZE_90,
                     UiAutomation.ROTATION_FREEZE_270,
                 )
+                val problems = mutableListOf<String>()
                 for (rotation in rotations) {
                     instrumentation.uiAutomation.setRotation(rotation)
                     SystemClock.sleep(SETTLE_MILLIS)
@@ -58,10 +59,13 @@ class LiveDetectionTest {
                     val onScreen = detector.detect(BitmapFrame(FrameTime(0), picture))
                     val agreement = Agreement(onScreen.inside(), drawn)
                     Log.i(TAG, "rotation=$rotation view=${picture.width}x${picture.height} $agreement drawn=$drawn onScreen=$onScreen")
-                    assertTrue("rotation=$rotation has no clear object in view", onScreen.inside().any { it.confidence >= .6f })
-                    assertTrue("rotation=$rotation $agreement", agreement.worstEdge <= Agreement.EDGE_TOLERANCE)
-                    assertTrue("rotation=$rotation $agreement", onScreen.inside().filter { it.confidence >= .6f }.none { it.label in agreement.unmatched })
+                    val clear = onScreen.inside().filter { it.confidence >= .6f }
+                    if (clear.isEmpty()) problems += "rotation=$rotation has no clear object in view"
+                    if (clear.any { it.label in agreement.unmatched } || agreement.worstEdge > Agreement.EDGE_TOLERANCE) {
+                        problems += "rotation=$rotation $agreement"
+                    }
                 }
+                assertEquals(emptyList<String>(), problems)
             }
         }
     }

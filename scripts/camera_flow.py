@@ -81,7 +81,8 @@ def screen_is_kept_on():
 
 
 def launch():
-    shell(f"am start -W -n {PACKAGE}/.app.MainActivity")
+    # Not -W, which can wait for ever when the permission dialog covers the app before it draws.
+    shell(f"am start -n {PACKAGE}/.app.MainActivity")
 
 
 def passed(text):
