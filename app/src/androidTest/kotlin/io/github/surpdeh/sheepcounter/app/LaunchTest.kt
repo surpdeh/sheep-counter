@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 class LaunchTest {
     @Test
     fun appOpensAndStaysOpen() {
+        grantCamera()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             assertEquals(Lifecycle.State.RESUMED, scenario.state)
         }

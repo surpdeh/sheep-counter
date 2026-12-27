@@ -5,7 +5,7 @@
 
 RESULTS_DIR holds JUnit XML files at any depth. Everything else comes from the
 environment: BUILD_RESULT, EMULATOR_RESULT, COMMIT, RUN_URL, APK_URL,
-SCREENSHOT_URL, RECORDING_URL and REPLAY_URL.
+SCREENSHOT_URL, RECORDING_URL, REPLAY_URL and CAMERA_URL.
 """
 
 import os
@@ -61,6 +61,7 @@ def report(results_dir, env):
         (env.get("SCREENSHOT_URL"), "Screenshot"),
         (env.get("RECORDING_URL"), "Launch recording"),
         (env.get("REPLAY_URL"), "Replay recording"),
+        (env.get("CAMERA_URL"), "Camera recording"),
         (env.get("APK_URL"), "Debug APK"),
         (env.get("RUN_URL"), "Run log and reports"),
     ]
