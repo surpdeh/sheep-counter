@@ -8,7 +8,7 @@ the app only shows a placeholder screen. See issue #1 for the plan.
 
 ## Build
 
-Needs JDK 17 or later and the Android SDK (platform 37, Android 10 or later to run).
+Needs JDK 17 or later and the Android SDK (platform 37.1, Android 10 or later to run).
 
 ```
 ./gradlew assembleDebug testDebugUnitTest lintDebug
