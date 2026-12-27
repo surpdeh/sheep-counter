@@ -46,9 +46,20 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
     /** Returns what the detector found, to draw over the picture. */
     fun onFrame(frame: CameraFrame): List<Detection> {
         if (isDone) return emptyList()
-        val current = run ?: next() ?: return emptyList()
-        run = current
-        val detections = current.add(frame)
+        val current = run
+        if (current == null) {
+            // The model takes a while to load, so this frame is too old to time.
+            run = next()
+            return emptyList()
+        }
+        val detections = try {
+            current.add(frame)
+        } catch (e: Exception) {
+            fail(current.setup, current.seconds, e)
+            current.close()
+            run = null
+            return emptyList()
+        }
         if (current.isOver) {
             finish(current)
             run = null
@@ -72,10 +83,20 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
 
     private fun open(setup: Setup, seconds: Int): Run? = try {
         onProgress("Loading $setup")
-        Run(setup, seconds, YoloDetector.open(context, setup.model, setup.processor))
+        val detector = YoloDetector.open(context, setup.model, setup.processor)
+        try {
+            Run(setup, seconds, detector)
+        } catch (e: Exception) {
+            detector.close()
+            throw e
+        }
     } catch (e: Exception) {
-        runs.put(JSONObject().put("setup", setup.toString()).put("seconds", seconds).put("error", e.toString()))
+        fail(setup, seconds, e)
         null
+    }
+
+    private fun fail(setup: Setup, seconds: Int, failure: Exception) {
+        runs.put(JSONObject().put("setup", setup.toString()).put("seconds", seconds).put("error", failure.toString()))
     }
 
     private fun finish(run: Run) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import io.github.surpdeh.sheepcounter.app.ui.CountingOverlay
 import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
 import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
+import io.github.surpdeh.sheepcounter.capture.CameraHealth
 import io.github.surpdeh.sheepcounter.capture.LiveCamera
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -46,6 +47,7 @@ class BenchmarkActivity : ComponentActivity() {
     private lateinit var camera: LiveCamera
     private var step by mutableStateOf<Step>(Step.Ready("Takes about 13 minutes. Keep this app open, and the phone unplugged and still."))
     private var marks by mutableStateOf(emptyList<ObjectMark>())
+    private var hasCamera by mutableStateOf(true)
     private var benchmark: Benchmark? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,16 +59,25 @@ class BenchmarkActivity : ComponentActivity() {
     }
 
     private fun begin() {
-        val benchmark = Benchmark(
+        lateinit var benchmark: Benchmark
+        fun show(next: () -> Unit) = runOnUiThread { if (this.benchmark === benchmark) next() }
+        benchmark = Benchmark(
             this,
-            onProgress = { runOnUiThread { step = Step.Running(it) } },
-            onDone = { result -> save(result).let { runOnUiThread { step = Step.Finished(it) } } },
+            onProgress = { show { step = Step.Running(it) } },
+            onDone = { result ->
+                val end = try {
+                    Step.Finished(save(result))
+                } catch (e: Exception) {
+                    Step.Ready("The result could not be saved: $e")
+                }
+                show { step = end }
+            },
         )
         this.benchmark = benchmark
         step = Step.Running("Starting")
         camera.start { frame ->
             val found = benchmark.onFrame(frame)
-            runOnUiThread {
+            show {
                 marks = found.mapNotNull { camera.boxInView(frame, it.box)?.let { box -> ObjectMark(box, it.label, isCounted = false) } }
             }
         }
@@ -77,6 +88,7 @@ class BenchmarkActivity : ComponentActivity() {
         if (step is Step.Running) {
             camera.stop()
             benchmark?.let { worker.execute(it::close) }
+            benchmark = null
             marks = emptyList()
             step = Step.Ready("Stopped, because the app was closed or hidden. Tap Start to begin again.")
         }
@@ -109,7 +121,7 @@ class BenchmarkActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val permission = rememberCameraPermission()
-        if (permission.isGranted) LaunchedEffect(Unit) { camera.run(this@BenchmarkActivity).collect {} }
+        if (permission.isGranted) LaunchedEffect(Unit) { camera.run(this@BenchmarkActivity).collect { hasCamera = it == CameraHealth.Working } }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -119,6 +131,7 @@ class BenchmarkActivity : ComponentActivity() {
                     }
                 }
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                    if (!hasCamera) Text("The camera is unavailable. Close other apps that use it, then open this app again.")
                     if (permission.isGranted) Controls(step) else Button(permission.request) { Text("Allow camera") }
                 }
             }

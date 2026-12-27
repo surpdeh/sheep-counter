@@ -26,7 +26,6 @@ enum class Processor(internal val accelerator: Accelerator) {
     CPU(Accelerator.CPU),
 }
 
-/** How long the parts of one detection took. */
 data class DetectionTime(val prepareNanos: Long, val modelNanos: Long, val readNanos: Long) {
     val totalNanos: Long get() = prepareNanos + modelNanos + readNanos
 }
@@ -105,7 +104,6 @@ class YoloDetector private constructor(
             val options = CompiledModel.Options(processor.accelerator)
             when (processor) {
                 Processor.GPU -> options.gpuOptions = CompiledModel.GpuOptions(
-                    // Keeps the compiled GPU programs, so that the next start is quicker.
                     serializationDir = context.codeCacheDir.path,
                     modelCacheKey = model.asset,
                     serializeProgramCache = true,

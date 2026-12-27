@@ -21,7 +21,7 @@ Boxes below 25% confidence are left out. Of two boxes that overlap by more than 
 
 ## GPU, CPU and NPU
 
-The app uses the phone's GPU, and the CPU when the GPU cannot run the model. It does not use the NPU. On a
+The app uses the phone's GPU. It moves to the CPU when the GPU cannot run the model, or stops working. It does not use the NPU. On a
 Qualcomm phone that needs Qualcomm's QNN library, whose licence is not open source, so an AGPL app should not ship it.
 
 ## Compare with the desktop
@@ -41,5 +41,5 @@ Each pull request has a **Benchmark APK** link. It installs beside the app as "S
 
 It compares each model with the desktop, runs each for 30 seconds on the GPU and on the CPU, and then runs one for
 10 minutes. The long run uses the first that reaches 15 frames a second, in the order YOLO26s on the GPU, YOLO26n on
-the GPU, YOLO26s on the CPU, YOLO26n on the CPU.
+the GPU, YOLO26s on the CPU, YOLO26n on the CPU. If none does, it uses the fastest.
 In the result, `heat` is Android's thermal status, where 0 is none and 3 is severe.

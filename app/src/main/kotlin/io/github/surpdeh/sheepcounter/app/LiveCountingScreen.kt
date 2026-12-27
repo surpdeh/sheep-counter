@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.surpdeh.sheepcounter.app.ui.CameraState
@@ -52,11 +53,13 @@ fun LiveCountingScreen() {
 
     if (permission.isGranted) {
         LaunchedEffect(lifecycleOwner, attempt) {
-            try {
-                camera.run(lifecycleOwner).collect { health = it }
-            } finally {
-                detection.clear()
+            camera.run(lifecycleOwner).collect {
+                health = it
+                if (it == CameraHealth.Unavailable) detection.clear()
             }
+        }
+        LifecycleStartEffect(detection) {
+            onStopOrDispose { detection.clear() }
         }
         LaunchedEffect(detection) {
             detection.latest.collect { latest ->
