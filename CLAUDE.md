@@ -14,6 +14,7 @@ python3 scripts/test_check_media.py                       # tests for that check
 python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
 python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
+bash scripts/live-emulator.sh check                       # private emulator on Roger's machine, see docs/live-emulator.md
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
