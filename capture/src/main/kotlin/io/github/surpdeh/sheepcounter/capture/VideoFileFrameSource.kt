@@ -18,7 +18,7 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /** A frame as an upright picture. Each frame has its own [bitmap], which stays valid after `onFrame` returns. */
-class BitmapFrame(override val time: FrameTime, val bitmap: Bitmap) : Frame {
+open class BitmapFrame(override val time: FrameTime, val bitmap: Bitmap) : Frame {
     override val width: Int get() = bitmap.width
     override val height: Int get() = bitmap.height
 }
