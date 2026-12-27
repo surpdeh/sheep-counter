@@ -27,7 +27,6 @@ def sheep(*box, score=0.9):
 
 
 def white_areas(image):
-    """A detector that finds each separate white rectangle on a black picture."""
     grey = image.convert("L").point(lambda v: 255 if v > 127 else 0)
     found = []
     while bounds := grey.getbbox():
@@ -122,7 +121,6 @@ class StoreTest(unittest.TestCase):
         return result.stderr
 
     def add_photo(self, name, shade):
-        """Import a 400x200 photo with two white sheep."""
         path = self.dir / f"{name}.jpg"
         image = Image.new("RGB", (400, 200), (shade, 0, 0))
         ImageDraw.Draw(image).rectangle([20, 20, 99, 79], fill="white")
@@ -245,10 +243,10 @@ class StoreTest(unittest.TestCase):
     def test_compare_counts_missed_false_and_unclear(self):
         def detect(image):
             return [
-                sheep(0, 0, 40, 40),  # right
-                sheep(4, 0, 44, 40),  # the same sheep again: false
-                sheep(100, 0, 140, 40),  # in the unclear area
-                sheep(300, 100, 340, 140),  # false
+                sheep(0, 0, 40, 40),
+                sheep(4, 0, 44, 40),
+                sheep(100, 0, 140, 40),
+                sheep(300, 100, 340, 140),
                 Detection("dog", (200, 0, 240, 40), 0.9),
             ]
 

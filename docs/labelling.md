@@ -1,6 +1,6 @@
 # Labelling guide
 
-Guide version: `1` (proposed, waiting for Roger's review)
+Guide version: `1`, approved by Roger on 27 December 2026
 
 These rules say what to box in a photo or a video frame, and what to call it. The drawings here are generated.
 For the commands and the file format, see [Labels](dataset.md#labels).

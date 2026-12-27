@@ -69,6 +69,7 @@ scripts/labels.py compare auto-1 fixed-1
 ```
 
 - `auto` looks at the whole picture, then at overlapping 1280-pixel tiles at full size, so that distant sheep are found. Run it again to finish an interrupted run.
+- When two passes find the same animal, `auto` keeps the box with the higher score and the label from the whole picture. In the first photos, tiles took a dog beside sheep for a sheep. Boxes from one pass are never joined, so a sheep behind another keeps its box.
 - `get` downloads the label files. `put` checks the corrected files and stores them as a new revision.
 - `compare` prints a Markdown table that names photos only by the start of their hash, so it can go in a PR.
 - `draw` saves the pictures with their boxes. These are private, so it refuses a directory in a git working tree.

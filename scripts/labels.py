@@ -18,7 +18,6 @@ from PIL import Image, ImageDraw
 from dataset import DatasetError, dataset_name, digest, get_json, open_store, put_json_new
 
 SHEEP, UNCLEAR = "sheep", "unclear"
-# Every label, with its overlay colour. The ones after "unclear" are things a detector may take for a sheep.
 LABELS = {
     SHEEP: "yellow",
     UNCLEAR: "magenta",
@@ -59,11 +58,8 @@ HEIGHT_BANDS = [32, 64, 128, 256]
 
 class Detection(typing.NamedTuple):
     label: str
-    box: tuple  # x1, y1, x2, y2 in pixels
+    box: tuple
     score: float
-
-
-# --- Boxes ---
 
 
 def area(box):
@@ -80,12 +76,10 @@ def iou(a, b):
 
 
 def inside(a, b):
-    """The share of the smaller box that lies in the other."""
     return shared(a, b) / min(area(a), area(b))
 
 
 def match(left, right, likeness, least):
-    """Pair items one to one, most alike first. Return pairs of indexes."""
     scored = ((likeness(a, b), i, j) for i, a in enumerate(left) for j, b in enumerate(right))
     pairs, used_left, used_right = [], set(), set()
     for _, i, j in sorted((s for s in scored if s[0] >= least), key=lambda s: (-s[0], s[1], s[2])):
@@ -96,12 +90,7 @@ def match(left, right, likeness, least):
     return pairs
 
 
-# --- Drawing labels automatically ---
-
-
 def tiles(width, height, size, overlap):
-    """Cover the picture with overlapping squares, evenly spread."""
-
     def starts(length):
         if length <= size:
             return [0]
@@ -112,7 +101,6 @@ def tiles(width, height, size, overlap):
 
 
 def is_cut(box, tile, width, height, margin):
-    """True if the box touches a side of the tile that is not a side of the picture."""
     return (
         (tile[0] > 0 and box[0] <= tile[0] + margin)
         or (tile[1] > 0 and box[1] <= tile[1] + margin)
@@ -122,14 +110,6 @@ def is_cut(box, tile, width, height, margin):
 
 
 def merge(passes, same_iou, same_inside):
-    """Join the detections of several passes over one picture.
-
-    One pass finds each animal once, so two boxes of the same pass are two animals
-    however much they overlap. Only boxes of different passes are joined, one to one.
-    The surer box is kept, under the label of the earlier pass. The whole picture comes
-    first, because a dog beside sheep is more often taken for a sheep in a tile.
-    """
-
     def alike(a, b):
         return iou(a.box, b.box)
 
@@ -151,7 +131,6 @@ def merge(passes, same_iou, same_inside):
 
 
 def detect_all(image, detect, settings):
-    """Run `detect` on the whole picture and on each tile, and merge what it finds."""
     width, height = image.size
     passes = [detect(image)]
     if settings["tile"]:
@@ -167,7 +146,6 @@ def detect_all(image, detect, settings):
 
 
 def yolo(weights, settings):
-    """Return a function from a picture to its detections."""
     from ultralytics import YOLO
 
     model = YOLO(weights)
@@ -180,9 +158,6 @@ def yolo(weights, settings):
         return [Detection(classes[int(number)], tuple(box), score) for number, box, score in rows]
 
     return detect
-
-
-# --- Label files ---
 
 
 def number(value):
@@ -211,7 +186,6 @@ def check_box(box, width, height):
 
 
 def check_labels(value, frame):
-    """Refuse a label file that does not fit `frame`, the store's record of its picture."""
     if not isinstance(value, dict) or FILE_FIELDS - set(value) or set(value) - FILE_FIELDS - {"auto"}:
         raise DatasetError(f"a label file holds {', '.join(sorted(FILE_FIELDS))}, and \"auto\" if a model drew it")
     if value["sha256"] != frame["sha256"]:
@@ -227,7 +201,6 @@ def check_labels(value, frame):
 
 
 def frame_id(key):
-    """frames/<sha>/<time>.jpg becomes <sha>/<time>."""
     return key.removeprefix("frames/").removesuffix(".jpg")
 
 
@@ -236,7 +209,6 @@ def label_key(key, revision):
 
 
 def read_revision(store, revision):
-    """Return {frame key: label file} for every frame that has this revision."""
     keys = [k for k in store.keys("labels/") if k.endswith(f"/{revision}.json")]
     if not keys:
         raise DatasetError(f"there are no labels called {revision}")
@@ -245,7 +217,6 @@ def read_revision(store, revision):
 
 
 def frame_records(store, version=None):
-    """Return {frame key: record}, for one dataset version or for all frames."""
     indexes = [get_json(store, k) for k in store.keys("frames/") if k.endswith("/index.json")]
     records = {f["key"]: f for index in indexes for f in index["frames"]}
     if version is None:
@@ -269,21 +240,15 @@ def read_frame(store, key, sha):
     return Image.open(data).convert("RGB")
 
 
-# --- Comparing two revisions ---
-
-
 def is_unclear(box, areas):
     return any(shared(box, a) > area(box) / 2 for a in areas)
 
 
 def band(box):
-    """The index of the height band this box falls in."""
     return sum(box[3] - box[1] >= limit for limit in HEIGHT_BANDS)
 
 
 def compare(auto, corrected):
-    """Count the sheep boxes of one frame. Return (counts, corrected per band, missed per band)."""
-
     def boxes(file, label):
         return [b["box"] for b in file["boxes"] if b["label"] == label]
 
@@ -307,9 +272,6 @@ def add(rows):
 def table(headings, rows):
     lines = [headings, ["---"] * len(headings), *rows]
     return "\n".join(f"| {' | '.join(map(str, line))} |" for line in lines)
-
-
-# --- Commands ---
 
 
 def draw_automatically(store, revision, frames, detect, name, record, settings=SETTINGS):
