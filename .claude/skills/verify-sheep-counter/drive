@@ -65,8 +65,7 @@ def wait_until(what, condition):
     raise Failed(f"after {WAIT_SECONDS} seconds, {what}")
 
 
-def screen():
-    """What is on screen, as (names, centre) for each named node. Empty while the screen is moving."""
+def named_nodes():
     dump = f"{ON_DEVICE}/screen.xml"
     text = shell(f"mkdir -p {ON_DEVICE}; rm -f {dump}; uiautomator dump {dump} >/dev/null 2>&1; cat {dump} 2>/dev/null || true")
     try:
@@ -91,7 +90,7 @@ def find(name):
     seen = []
 
     def look():
-        seen[:] = screen()
+        seen[:] = named_nodes()
         return next((centre for names, centre in seen if name in names), None)
 
     try:
@@ -100,8 +99,7 @@ def find(name):
         raise Failed(f"{error}. On screen:\n{describe(seen)}") from None
 
 
-def device():
-    """Describe the one connected device, or raise Inconclusive when there is nothing to drive."""
+def require_ready_device():
     if not shutil.which("adb"):
         raise Inconclusive("adb is not on PATH or in $ANDROID_HOME/platform-tools")
     lines = adb("devices").decode().splitlines()[1:]
@@ -137,14 +135,14 @@ def require_this_build():
 
 
 def doctor(_):
-    print(f"ok: driving {device()}")
+    print(f"ok: driving {require_ready_device()}")
     require_this_build()
     print("ok: the installed app is this checkout's build")
     print(f"ok: the app is {'running' if shell(f'pidof {PACKAGE} || true') else 'not running'}")
 
 
 def launch(args):
-    device()
+    require_ready_device()
     subprocess.run(["./gradlew", "-q", ":app:assembleDebug"], cwd=ROOT, check=True)
     if installed_sha256() != built_sha256():
         adb("install", "-r", str(APK), timeout=300)
@@ -160,7 +158,7 @@ def launch(args):
 
 
 def see(_):
-    print(describe(screen()))
+    print(describe(named_nodes()))
 
 
 def wait(args):
@@ -182,13 +180,12 @@ def key(args):
 def screenshot(args):
     out = evidence_dir()
     (out / f"{args.name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
-    text = describe(screen())
+    text = describe(named_nodes())
     (out / f"{args.name}.txt").write_text(text + "\n")
     print(f"ok: saved {args.name}.png and {args.name}.txt. On screen:\n{text}")
 
 
-def recorder():
-    """The process id of the screen recording that this script started, if it is still running."""
+def recording_pid():
     return shell(
         f"pid=$(cat {ON_DEVICE}/recorder.pid 2>/dev/null) && "
         "grep -q screenrecord /proc/$pid/cmdline 2>/dev/null && echo $pid || true"
@@ -196,14 +193,14 @@ def recorder():
 
 
 def record(_):
-    if recorder():
+    if recording_pid():
         raise Failed("a recording is already running. `drive stop` saves it.")
     shell(
         f"mkdir -p {ON_DEVICE}; "
         f"screenrecord --time-limit 180 {ON_DEVICE}/recording.mp4 </dev/null >/dev/null 2>&1 & "
         f"echo $! > {ON_DEVICE}/recorder.pid"
     )
-    wait_until("the screen recording did not start", recorder)
+    wait_until("the screen recording did not start", recording_pid)
     print("ok: recording the screen for at most 180 seconds")
 
 
@@ -213,24 +210,23 @@ def stop(_):
 
 
 def save_recording():
-    pid = recorder()
+    pid = recording_pid()
     if pid:
         shell(f"kill -INT {pid}")
-        wait_until("the screen recording did not stop", lambda: not recorder())
+        wait_until("the screen recording did not stop", lambda: not recording_pid())
     adb("pull", f"{ON_DEVICE}/recording.mp4", str(evidence_dir() / "recording.mp4"))
     shell(f"rm -f {ON_DEVICE}/recording.mp4 {ON_DEVICE}/recorder.pid")
 
 
 def cleanup(_):
-    device()
+    require_ready_device()
     if shell(f"ls {ON_DEVICE}/recording.mp4 2>/dev/null || true"):
         save_recording()
     shell(f"am force-stop {PACKAGE}; rm -rf {ON_DEVICE}")
     print("ok: closed the app and removed the files this skill put on the device")
 
 
-def blocks(feature):
-    """The commands in a feature file, by level."""
+def commands_by_level(feature):
     file = FEATURES / f"{feature}.md"
     if feature == "README" or not file.exists():
         raise SystemExit(f"There is no feature {feature!r}. Choose from: {', '.join(all_features())}")
@@ -259,7 +255,7 @@ def run_block(commands, out):
 
 
 def prove_on_device(commands, out):
-    print(f"Driving {device()}")
+    print(f"Driving {require_ready_device()}")
     os.environ["OUT"] = str(out)
     cleanup(None)
     adb("logcat", "-c")
@@ -320,7 +316,7 @@ def prove(args):
     base = pathlib.Path(args.out).resolve()
     statuses = {}
     for feature in args.features or all_features():
-        available = blocks(feature)
+        available = commands_by_level(feature)
         levels = [args.level] if args.level else sorted(available)
         for level in levels:
             if args.all and level not in available:
@@ -341,7 +337,6 @@ def gh(path):
 
 
 def ci(args):
-    """Collect the proof that GitHub Actions made for a commit."""
     repo = "/".join(re.split(r"[/:]", git("remote", "get-url", "origin").removesuffix(".git"))[-2:])
     commit = git("rev-parse", args.commit)
     runs = json.loads(gh(f"repos/{repo}/actions/workflows/build.yml/runs?head_sha={commit}&per_page=1"))["workflow_runs"]
@@ -361,7 +356,7 @@ def ci(args):
         if level:
             log = gh(f"repos/{repo}/actions/jobs/{job['id']}/logs").decode(errors="replace")
             for feature in args.features or all_features():
-                if level in blocks(feature):
+                if level in commands_by_level(feature):
                     text, statuses[f"{feature} level {level}"] = transcript(log, feature, level)
                     (out / f"{feature}-level-{level}.txt").write_text(text)
     pictures = "saved"
@@ -384,7 +379,6 @@ def ci(args):
 
 
 def transcript(log, feature, level):
-    """The part of a job's log that proves one feature, and its status."""
     lines = [re.sub(r"^\S+Z ", "", line) for line in log.splitlines()]
     start = f"=== {feature} level {level}"
     if start not in lines:

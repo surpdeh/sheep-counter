@@ -25,8 +25,6 @@ SCREEN = """<hierarchy>
 
 
 class FakePhone:
-    """Answers `adb` for an emulator that shows SCREEN and has the app from this checkout."""
-
     def __init__(self, devices=("emulator-5554",), emulator=True, installed="this-build"):
         self.devices, self.emulator, self.installed = devices, emulator, installed
         self.commands = []
@@ -166,7 +164,7 @@ class FeatureMapTest(unittest.TestCase):
                 text = (drive.FEATURES / f"{feature}.md").read_text()
                 self.assertEqual(re.findall(r"^## (.+)$", text, re.MULTILINE), sections)
                 fences = re.findall(r"^```sh level-.*$", text, re.MULTILINE)
-                self.assertEqual(len(drive.blocks(feature)), len(fences))
+                self.assertEqual(len(drive.commands_by_level(feature)), len(fences))
                 self.assertTrue(fences)
 
 

@@ -5,11 +5,16 @@ and Google's Maven repository. Without it nothing Android can build.
 
 ## Network
 
-Keep the default package managers, and add one allowed domain:
+Keep the default package managers, and add these allowed domains:
 
 ```
 dl.google.com
+productionresultssa0.blob.core.windows.net
 ```
+
+Add the second one 20 times, numbered `productionresultssa0` to `productionresultssa19`. GitHub stores the
+files of an Actions run on any of them. `drive ci` needs them to download the emulator's screenshots and
+recordings (see `.claude/skills/verify-sheep-counter`).
 
 The build also uses these, which the default environment already allows:
 `maven.google.com`, `repo.maven.apache.org`, `plugins.gradle.org`,

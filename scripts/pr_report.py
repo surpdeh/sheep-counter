@@ -39,7 +39,6 @@ def read_tests(results_dir):
 
 
 def read_proofs(results_dir):
-    """Return each proved feature with its status at levels 1 and 2."""
     features = {}
     for file in pathlib.Path(results_dir).rglob("result.json"):
         proof = json.loads(file.read_text())
