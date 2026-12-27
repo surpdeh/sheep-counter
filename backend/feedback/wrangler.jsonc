@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sheep-feedback",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "r2_buckets": [
+    {
+      "binding": "VIDEOS",
+      "bucket_name": "sheep-feedback-videos",
+      // Only `wrangler dev` reads these. They open nothing outside this machine.
+      "local_dev": { "experimental_s3_credentials": { "accessKeyId": "local", "secretAccessKey": "local-only" } }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "REPORTS", "class_name": "Report" },
+      { "name": "TESTERS", "class_name": "TesterQuota" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Report", "TesterQuota"] }],
+  "ratelimits": [
+    { "name": "IP_LIMITER", "namespace_id": "2401", "simple": { "limit": 30, "period": 60 } },
+    { "name": "TESTER_LIMITER", "namespace_id": "2402", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "vars": {
+    "PUBLIC_URL": "https://sheep-feedback.belllap.workers.dev",
+    "GITHUB_API": "https://api.github.com",
+    "GITHUB_OWNER": "surpdeh",
+    "GITHUB_REPO": "sheep-counter",
+    "R2_ENDPOINT": "https://8e33116347c6438304959552670c559c.r2.cloudflarestorage.com",
+    "R2_BUCKET": "sheep-feedback-videos"
+  },
+  "secrets": {
+    "required": [
+      "TESTER_KEY_HASHES",
+      "GITHUB_APP_ID",
+      "GITHUB_INSTALLATION_ID",
+      "GITHUB_APP_PRIVATE_KEY",
+      "R2_ACCESS_KEY_ID",
+      "R2_SECRET_ACCESS_KEY"
+    ]
+  }
+}
