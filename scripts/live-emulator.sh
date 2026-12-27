@@ -10,7 +10,6 @@ set -euo pipefail
 
 sdk="$(realpath -m "${ANDROID_SDK_DIR:-$HOME/Android/Sdk}")"
 avd_home="$(realpath -m "${ANDROID_AVD_HOME:-$HOME/.android/avd}")"
-# The same virtual device as the emulator job in .github/workflows/build.yml.
 image="system-images;android-34;default;x86_64"
 profile=pixel_6
 cores=2
@@ -21,14 +20,13 @@ boot_timeout=300
 log="$avd_home/$avd.log"
 kvm=/dev/kvm
 
-# From developer.android.com/studio/install: glibc 2.31, and 16 GB of memory and
-# of disk for Android Studio with the emulator. Studio alone needs 8 GB of memory,
-# which leaves 8 GB for the emulator. Linux reports a little less than is fitted.
+# Limits from developer.android.com/studio/install. Memory is our reading of it:
+# 16 GB runs Android Studio and the emulator, and Studio alone needs 8 GB.
 min_glibc=2.31
+# Linux reports a little less than is fitted.
 min_memory_gib=7
 good_memory_gib=15
 min_disk_gib=16
-# The installed SDK is 3 GB of that.
 min_disk_installed_gib=13
 min_java=17
 
@@ -39,8 +37,6 @@ java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 
 say() { echo "$*" >&2; }
 die() { say "$*"; exit 1; }
-
-# --- What the machine has ---
 
 cpu_flag() { grep -m1 -owE 'vmx|svm' /proc/cpuinfo || true; }
 
@@ -76,7 +72,6 @@ x11_fix() {
     fi
 }
 
-# Prints why KVM cannot be used and how to fix it. Prints nothing when it can.
 kvm_problem() {
     if [ -r "$kvm" ] && [ -w "$kvm" ]; then
         return
@@ -94,7 +89,6 @@ kvm_problem() {
 }
 
 blocked=0
-# item NAME VALUE [FIX]: a FIX marks the item as blocking.
 item() {
     printf '%-9s %-16s %s\n' "${3:+BLOCKED}" "$1" "$2"
     if [ -n "${3:-}" ]; then
@@ -103,7 +97,6 @@ item() {
     fi
 }
 
-# Printed output gets pasted into chat: no names, paths, addresses or serial numbers.
 check() {
     local value fix dir problem need major
 
@@ -175,11 +168,8 @@ check() {
     return "$blocked"
 }
 
-# --- Processes ---
-
 alive() { [ -e "/proc/$1/status" ] && ! grep -qs '^State:[[:space:]]*Z' "/proc/$1/status"; }
 
-# Our emulator is this account's process with both our device name and our port.
 our_pids() {
     local dir args
     for dir in /proc/[0-9]*; do
@@ -191,7 +181,6 @@ our_pids() {
     done
 }
 
-# Ends the processes and returns once they are gone.
 end() {
     local pid
     for pid in "$@"; do
@@ -219,8 +208,6 @@ booted() {
     [ "$value" = 1 ]
 }
 
-# --- Subcommands ---
-
 install() {
     local root missing config
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -230,7 +217,6 @@ install() {
 
     (cd "$root" && ANDROID_SDK_DIR="$sdk" ANDROID_SDK_EXTRA_PACKAGES="emulator $image" bash scripts/cloud-setup.sh)
 
-    # config.ini gets its cores line last, so without it the device is incomplete.
     config="$avd_home/$avd.avd/config.ini"
     if [ -f "$avd_home/$avd.ini" ] && grep -qsx "hw.cpu.ncore=$cores" "$config"; then
         echo "Virtual device $avd is already there."
@@ -259,7 +245,6 @@ start() {
         die "The emulator is not installed. Run: $0 install"
     fi
 
-    # Two agents may start it at once: the second waits, then finds it running.
     # Nothing that outlives this script may inherit the lock, hence each 9>&-.
     exec 9>"$avd_home/$avd.lock"
     flock 9
@@ -281,8 +266,6 @@ start() {
             trap - EXIT
             die "Cannot start: another program is using port $port or $((port + 1)). It was left alone."
         fi
-        # -wipe-data leaves the SD card as it was. The emulator makes a new one.
-        rm -f "$avd_home/$avd.avd"/sdcard.img*
         setsid "$sdk/emulator/emulator" -avd "$avd" -port "$port" -accel on -no-snapshot -wipe-data \
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim </dev/null >"$log" 2>&1 9>&- &
         pid=$!
@@ -307,7 +290,6 @@ start() {
         fi
         sleep 2
     done
-    # Dismisses the lock screen, as the emulator job does.
     timeout 10 "$adb" -s "$serial" shell input keyevent 82 >/dev/null 9>&- || true
     trap - EXIT
     say "The emulator booted. Log: $log"
@@ -317,7 +299,7 @@ start() {
 print_exports() {
     printf 'export ANDROID_HOME=%q\n' "$sdk"
     printf 'export ANDROID_SERIAL=%s\n' "$serial"
-    # shellcheck disable=SC2016 # the reader's shell expands $PATH
+    # shellcheck disable=SC2016
     printf 'export PATH=%q:"$PATH"\n' "$sdk/platform-tools"
 }
 

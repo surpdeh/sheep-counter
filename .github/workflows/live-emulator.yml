@@ -1,7 +1,5 @@
 name: live-emulator
 
-# Proves scripts/live-emulator.sh, which Roger runs on their own machine, on a
-# throwaway GitHub runner. That machine is never registered as a runner.
 on:
   pull_request:
     paths:
@@ -9,7 +7,6 @@ on:
       - scripts/cloud-setup.sh
       - .github/workflows/live-emulator.yml
 
-# Uses no secrets.
 permissions:
   contents: read
 
@@ -38,8 +35,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # The pipe into tee also proves that `start` lets go of its output: the step
-      # would hang if the emulator kept it open.
+      # The runner has less free disk than the script asks for. This SDK is not used here.
+      - name: Make room by removing the runner's own Android SDK
+        run: sudo rm -rf /usr/local/lib/android
+
+      # The step hangs if `start` leaves the emulator holding the pipe into tee.
       - name: Install, start, launch the app, stop
         run: |
           set -euo pipefail

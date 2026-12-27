@@ -18,7 +18,6 @@ done
 sdk="${ANDROID_SDK_DIR:-/opt/android-sdk}"
 tools_zip="commandlinetools-linux-13114758_latest.zip"
 sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
-# Space separated. scripts/live-emulator.sh adds the emulator this way.
 read -ra extra_packages <<<"${ANDROID_SDK_EXTRA_PACKAGES:-}"
 
 if [ ! -x "$sdkmanager" ]; then
