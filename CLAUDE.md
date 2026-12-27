@@ -11,6 +11,7 @@ bash scripts/cloud-setup.sh                               # install the Android 
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
 python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
+python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
 ```
 
@@ -37,6 +38,10 @@ bash scripts/launch-smoke.sh                              # needs a phone or emu
 - Do not use drone footage for training or testing. The app is used from hand or gate height.
 - No keys or tokens in the app or the repo.
 
+## pstack
+
+`.claude/skills` and `.claude/agents` hold [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, `.claude/pstack/LICENSE`), copied at the commit in `.claude/pstack/COMMIT`. Do not edit the copied files: change `scripts/update-pstack.py` and rerun it. Model choices are in `.claude/rules/pstack-models.md`.
+
 ## Licence
 
 The project is AGPL-3.0. Every dependency that ships in the app must be compatible with it.
@@ -44,6 +49,7 @@ Say which licence a new dependency has in the PR.
 
 ## Workflow
 
+- A thread that works on an issue follows `/poteto-mode`, even when the command is missing from its first message or arrives as plain text. Read `.claude/skills/poteto-mode/SKILL.md`, pick the playbook, and open its steps as a task list before any other work.
 - One issue, one branch, one PR that closes it. Roger reviews and merges.
 - The PR's **Verification** section carries the evidence. Anything not checked is marked **inconclusive**.
 - Verification levels:
