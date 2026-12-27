@@ -123,6 +123,13 @@ class DriveTest(unittest.TestCase):
         self.assertEqual(self.prove("false\ntrue")[:2], (1, "failed"))
         self.assertEqual(self.prove("exit 3")[:2], (3, "inconclusive"))
 
+    def test_a_proof_that_hangs_is_stopped_and_fails(self):
+        self.connect()
+        self.patch(drive, "BLOCK_SECONDS", 0.5)
+        code, status, output = self.prove("sleep 30 | cat")
+        self.assertEqual((code, status), (1, "failed"))
+        self.assertIn("still running after", output)
+
     def test_a_known_gap_is_shown_beside_the_pass(self):
         self.connect()
         code, status, output = self.prove("drive gap 'counts 0, not 2 (#12)'", level=1)
