@@ -9,13 +9,16 @@ video=/sdcard/launch.mp4
 mkdir -p "$out"
 
 ./gradlew :app:installDebug
+# Otherwise the system's permission dialog is in front of the app.
+adb shell pm grant "$package" android.permission.CAMERA
 adb logcat -c
 adb shell input keyevent KEYCODE_HOME
-adb shell screenrecord --time-limit 8 "$video" &
+adb shell screenrecord --time-limit 14 "$video" &
 recorder=$!
 sleep 1
 adb shell am start -W -n "$package/.app.MainActivity" | tee "$out/launch.txt"
-sleep 5
+# The first camera start on an emulator is slow.
+sleep 10
 # Evidence is saved before the checks, so a failed launch still leaves some.
 adb exec-out screencap -p > "$out/screenshot.png"
 wait "$recorder"
