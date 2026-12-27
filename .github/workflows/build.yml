@@ -32,6 +32,9 @@ jobs:
           java-version: 21
           cache: gradle
 
+      - name: Install ffmpeg for the video replay tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       # Installs into an empty directory, so the cloud setup script is tested too.
       # Run from the directory above the checkout, as a cloud environment runs it.
       - name: Run the cloud setup script
@@ -39,9 +42,6 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT
           cd ..
           ANDROID_SDK_DIR="$RUNNER_TEMP/android-sdk" bash "$(basename "$GITHUB_WORKSPACE")/scripts/cloud-setup.sh"
-
-      - name: Install ffmpeg for the video replay tests
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Build, test and lint
         run: |
