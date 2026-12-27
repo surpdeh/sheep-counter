@@ -18,6 +18,7 @@ bash scripts/replay.sh generate build/clips               # synthetic clips with
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app
+python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
 python3 scripts/camera_flow.py                            # camera states; clears the app's data, needs an emulator
 ```
 
