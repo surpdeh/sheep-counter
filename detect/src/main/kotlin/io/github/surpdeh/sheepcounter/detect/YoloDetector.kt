@@ -46,6 +46,9 @@ class YoloDetector private constructor(
     private val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
     private val channels = FloatArray(3 * pixels.size)
 
+    /** False when the CPU runs some steps that the GPU cannot, which costs time. */
+    val isWhollyOnGpu: Boolean get() = compiled.isNonCpuFullyAccelerated()
+
     /** For the latest call of [detect]. */
     var time = DetectionTime(0, 0, 0)
         private set
@@ -128,7 +131,7 @@ class YoloDetector private constructor(
                 detector.close()
                 throw e
             }
-            Log.i(TAG, "${model.asset} runs on the $processor, all of it there: ${compiled.isFullyAccelerated()}")
+            Log.i(TAG, "${model.asset} runs on the $processor")
             return detector
         }
     }

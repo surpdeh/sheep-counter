@@ -2,6 +2,7 @@ package io.github.surpdeh.sheepcounter.app
 
 import android.app.UiAutomation
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -12,18 +13,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.surpdeh.sheepcounter.capture.BitmapFrame
-import io.github.surpdeh.sheepcounter.counting.Detection
-import io.github.surpdeh.sheepcounter.counting.FrameTime
-import io.github.surpdeh.sheepcounter.detect.Processor
-import io.github.surpdeh.sheepcounter.detect.YoloDetector
-import io.github.surpdeh.sheepcounter.detect.YoloModel
-import io.github.surpdeh.sheepcounter.testing.Agreement
+import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import org.junit.After
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /**
  * Needs an emulator that shows the reference picture to the back camera, or a phone held still in front of objects.
@@ -31,65 +27,75 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LiveDetectionTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+    /** The picture on the screen, the frame that the detector got, and where points of that frame are drawn. */
+    private class Capture(val screen: Bitmap, val frame: Bitmap, val points: List<Pair<BoundingBox, BoundingBox>>, val labels: List<String>)
 
     @Before
     fun allowCamera() = grantCamera()
 
     @After
     fun unfreezeRotation() {
-        instrumentation.uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
 
-    /** Finds the objects a second time, in the picture on the screen itself, and compares those boxes with the drawn ones. */
+    /**
+     * Lays the frame over the screen where boxes are drawn, then slides it about to see where the two pictures
+     * match best. The best match must be within 2% of the frame's width of no slide at all.
+     */
     @Test
     fun boxesLieOnTheObjectsInEveryRotation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            YoloDetector.open(instrumentation.targetContext, YoloModel.YOLO26S, Processor.CPU).use { detector ->
-                val rotations = listOf(
-                    UiAutomation.ROTATION_FREEZE_0,
-                    UiAutomation.ROTATION_FREEZE_90,
-                    UiAutomation.ROTATION_FREEZE_270,
-                )
-                val problems = mutableListOf<String>()
-                for (rotation in rotations) {
-                    instrumentation.uiAutomation.setRotation(rotation)
-                    SystemClock.sleep(SETTLE_MILLIS)
-                    val (picture, drawn) = awaitBoxes(scenario)
-                    val onScreen = detector.detect(BitmapFrame(FrameTime(0), picture))
-                    val agreement = Agreement(onScreen.inside(), drawn)
-                    Log.i(TAG, "rotation=$rotation view=${picture.width}x${picture.height} $agreement drawn=$drawn onScreen=$onScreen")
-                    val clear = onScreen.inside().filter { it.confidence >= .6f }
-                    if (clear.isEmpty()) problems += "rotation=$rotation has no clear object in view"
-                    if (clear.any { it.label in agreement.unmatched } || agreement.worstEdge > Agreement.EDGE_TOLERANCE) {
-                        problems += "rotation=$rotation $agreement"
-                    }
-                }
-                assertEquals(emptyList<String>(), problems)
+            val rotations = listOf(
+                UiAutomation.ROTATION_FREEZE_0,
+                UiAutomation.ROTATION_FREEZE_90,
+                UiAutomation.ROTATION_FREEZE_270,
+            )
+            for (rotation in rotations) {
+                automation.setRotation(rotation)
+                SystemClock.sleep(SETTLE_MILLIS)
+                val capture = awaitCapture(scenario)
+                val slides = (-12..12).flatMap { x -> (-12..12).map { y -> x * SLIDE_STEP to y * SLIDE_STEP } }
+                val best = slides.minBy { (x, y) -> capture.difference(x, y) }
+                val result = "rotation=$rotation screen=${capture.screen.width}x${capture.screen.height} " +
+                    "points=${capture.points.size} found=${capture.labels} best slide=$best " +
+                    "difference=${capture.difference(best.first, best.second)}, unmoved ${capture.difference(0f, 0f)}, " +
+                    "2% aside ${capture.difference(.02f, 0f)}"
+                Log.i(TAG, result)
+                assertTrue(result, abs(best.first) <= .02f && abs(best.second) <= .02f)
             }
         }
     }
 
-    /** The edge of the view cuts objects off differently from the edge of the frame, so leave those out. */
-    private fun List<Detection>.inside() =
-        filter { it.box.left > .02f && it.box.top > .02f && it.box.right < .98f && it.box.bottom < .98f }
+    /** The mean difference in brightness, with the frame moved by fractions of the screen's width. */
+    private fun Capture.difference(slideX: Float, slideY: Float): Double {
+        val differences = points.mapNotNull { (inFrame, onScreen) ->
+            val x = ((onScreen.left + slideX) * screen.width).toInt()
+            val y = (onScreen.top * screen.height + slideY * screen.width).toInt()
+            if (x !in 0 until screen.width || y !in 0 until screen.height) return@mapNotNull null
+            val there = frame.getPixel((inFrame.left * frame.width).toInt(), (inFrame.top * frame.height).toInt())
+            abs(Color.luminance(there) - Color.luminance(screen.getPixel(x, y)))
+        }
+        return differences.average()
+    }
 
-    private fun awaitBoxes(scenario: ActivityScenario<MainActivity>): Pair<Bitmap, List<Detection>> {
+    private fun awaitCapture(scenario: ActivityScenario<MainActivity>): Capture {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
         while (true) {
-            var found: Pair<Bitmap, List<Detection>>? = null
+            var capture: Capture? = null
             scenario.onActivity { activity ->
                 val detection = ViewModelProvider(activity)[LiveDetection::class.java]
-                val picture = activity.window.decorView.findPreview()?.bitmap
+                val screen = activity.window.decorView.findPreview()?.bitmap
                 val latest = detection.latest.value
-                if (picture != null && latest != null) {
-                    val drawn = latest.detections.mapNotNull {
-                        detection.camera.boxInView(latest.frame, it.box)?.let { box -> it.copy(box = box) }
+                if (screen != null && latest != null && latest.detections.isNotEmpty()) {
+                    val points = Grid.mapNotNull { point ->
+                        detection.camera.boxInView(latest.frame, point)?.let { point to it }
                     }
-                    if (drawn.isNotEmpty()) found = picture to drawn
+                    capture = Capture(screen, latest.frame.bitmap, points, latest.detections.map { it.label })
                 }
             }
-            found?.let { return it }
+            capture?.let { return it }
             check(SystemClock.uptimeMillis() < deadline) { "No object was found" }
             SystemClock.sleep(200)
         }
@@ -102,5 +108,15 @@ class LiveDetectionTest {
         const val TAG = "LiveDetectionTest"
         const val TIMEOUT_MILLIS = 60_000L
         const val SETTLE_MILLIS = 4_000L
+        const val SLIDE_STEP = .005f
+
+        /** Tiny boxes all over a frame. */
+        val Grid = (0 until 50).flatMap { column ->
+            (0 until 50).map { row ->
+                val x = (column + .5f) / 50
+                val y = (row + .5f) / 50
+                BoundingBox(x, y, x + 1e-4f, y + 1e-4f)
+            }
+        }
     }
 }

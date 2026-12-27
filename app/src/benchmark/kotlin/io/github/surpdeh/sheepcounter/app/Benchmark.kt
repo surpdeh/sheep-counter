@@ -124,6 +124,7 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         private val samples = mutableListOf<Sample>()
         private val buckets = JSONArray()
         private var frameSize = ""
+        private val isWhollyOnGpu = detector.isWhollyOnGpu
 
         init {
             detector.detect(BitmapFrame(FrameTime(0), picture))
@@ -164,6 +165,7 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
             .put("setup", setup.toString())
             .put("seconds", seconds)
             .put("frameSize", frameSize)
+            .put("isWhollyOnGpu", isWhollyOnGpu)
             .put("matchesDesktop", agreement.isWithinTolerance)
             .put("desktopDifference", agreement.toString())
             .put("overTime", buckets)
