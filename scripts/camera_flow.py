@@ -85,6 +85,12 @@ def launch():
     shell(f"am start -n {PACKAGE}/.app.MainActivity")
 
 
+def clear_data():
+    shell(f"pm clear {PACKAGE}")
+    # Android kills what is left of the closed app a second later, and takes a newly launched one with it.
+    time.sleep(2)
+
+
 def passed(text):
     print(f"ok: {text}", flush=True)
 
@@ -160,7 +166,7 @@ def keep_the_tally():
 
 
 def refuse_for_good():
-    shell(f"pm clear {PACKAGE}")
+    clear_data()
     launch()
     tap(REFUSE)
     tap("Allow camera")
@@ -178,7 +184,7 @@ def refuse_for_good():
 
 def main():
     screenshots.mkdir(parents=True, exist_ok=True)
-    shell(f"pm clear {PACKAGE}")
+    clear_data()
     shell("settings put system accelerometer_rotation 0")
     shell("settings put system user_rotation 0")
     recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "180", RECORDING])
