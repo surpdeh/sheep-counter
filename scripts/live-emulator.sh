@@ -42,7 +42,7 @@ cpu_flag() { grep -m1 -owE 'vmx|svm' /proc/cpuinfo || true; }
 
 missing_commands() {
     local name missing=()
-    for name in curl unzip git "$java"; do
+    for name in curl unzip git ffmpeg "$java"; do
         command -v "$name" >/dev/null || missing+=("${name##*/}")
     done
     echo "${missing[*]}"
@@ -50,13 +50,13 @@ missing_commands() {
 
 packages_fix() {
     if command -v apt-get >/dev/null; then
-        echo "sudo apt-get install -y curl unzip git openjdk-21-jdk-headless"
+        echo "sudo apt-get install -y curl unzip git ffmpeg openjdk-21-jdk-headless"
     elif command -v dnf >/dev/null; then
-        echo "sudo dnf install -y curl unzip git java-21-openjdk-devel"
+        echo "sudo dnf install -y curl unzip git ffmpeg-free java-21-openjdk-devel"
     elif command -v pacman >/dev/null; then
-        echo "sudo pacman -S --needed curl unzip git jdk21-openjdk"
+        echo "sudo pacman -S --needed curl unzip git ffmpeg jdk21-openjdk"
     else
-        echo "install curl, unzip, git and a Java 21 JDK with the system's package manager"
+        echo "install curl, unzip, git, ffmpeg and a Java 21 JDK with the system's package manager"
     fi
 }
 

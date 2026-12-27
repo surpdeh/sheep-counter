@@ -39,6 +39,9 @@ jobs:
       - name: Make room by removing the runner's own Android SDK
         run: sudo rm -rf /usr/local/lib/android
 
+      - name: Install ffmpeg for the video replay tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       # The step hangs if `start` leaves the emulator holding the pipe into tee.
       - name: Install, start, launch the app, stop
         run: |
@@ -53,7 +56,8 @@ jobs:
           }
           {
             live check
-            live install
+            live install | tee "$RUNNER_TEMP/install.txt"
+            grep -q 'BUILD SUCCESSFUL' "$RUNNER_TEMP/install.txt"
             live install
 
             live start
