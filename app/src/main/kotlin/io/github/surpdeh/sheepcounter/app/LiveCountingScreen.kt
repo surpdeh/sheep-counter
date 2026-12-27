@@ -29,6 +29,8 @@ import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
 import io.github.surpdeh.sheepcounter.capture.CameraHealth
 import io.github.surpdeh.sheepcounter.capture.LiveCamera
 import io.github.surpdeh.sheepcounter.counting.Tally
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 private val TallySaver = listSaver(
     save = { listOf(it.counted, it.correction) },
@@ -64,7 +66,14 @@ fun LiveCountingScreen() {
         LaunchedEffect(detection) {
             detection.latest.collect { latest ->
                 objects = latest?.let { camera.marks(it) }.orEmpty()
-                speed = latest?.speed?.takeIf { showSpeed }?.copy(heat = Heat.of(power.currentThermalStatus))
+            }
+        }
+        if (showSpeed) {
+            LaunchedEffect(detection) {
+                while (true) {
+                    speed = detection.latest.value?.speed?.copy(heat = Heat.of(power.currentThermalStatus))
+                    delay(1.seconds)
+                }
             }
         }
     }

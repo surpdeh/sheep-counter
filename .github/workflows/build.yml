@@ -164,7 +164,7 @@ jobs:
             /usr/local/lib/android/sdk/system-images/android-34
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-2
+          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-3
 
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
@@ -173,17 +173,22 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: echo "Snapshot created"
 
       - name: Test and launch on the emulator
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           script: bash scripts/emulator-tests.sh build/evidence

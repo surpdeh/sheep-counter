@@ -109,7 +109,8 @@ class YoloDetector private constructor(
                     serializeProgramCache = true,
                 )
                 Processor.CPU -> options.cpuOptions = CompiledModel.CpuOptions(
-                    numThreads = Runtime.getRuntime().availableProcessors().coerceAtMost(4),
+                    // Leaves a core for the camera and the screen.
+                    numThreads = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 4),
                 )
             }
             val labels = context.assets.open("${model.asset}.labels.txt").bufferedReader().use { it.readLines() }

@@ -14,5 +14,5 @@ bash "$(dirname "$0")/replay-on-device.sh" "$objects" "$detection" || status=1
 grep -q 'found cat, .*cup.*person' "$detection/replay.txt" || { echo "The replay did not find the cat, cup and person." >&2; status=1; }
 mv "$detection/replay.mp4" "$detection.mp4" || status=1
 mv "$detection/replay.txt" "$detection.txt" || status=1
-python3 "$(dirname "$0")/camera_flow.py" "${1:-build/evidence}" || status=1
+timeout -s INT -k 60 420 python3 "$(dirname "$0")/camera_flow.py" "${1:-build/evidence}" || status=1
 exit "$status"
