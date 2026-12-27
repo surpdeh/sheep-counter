@@ -8,13 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,19 +22,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import io.github.surpdeh.sheepcounter.app.ui.CountingOverlay
+import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
+import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
 import io.github.surpdeh.sheepcounter.capture.BitmapFrame
 import io.github.surpdeh.sheepcounter.capture.VideoFileFrameSource
 import io.github.surpdeh.sheepcounter.counting.Pace
+import io.github.surpdeh.sheepcounter.detect.YoloDetector
 
 /**
- * Shows a video file in place of the camera. Only debug builds have it.
+ * Shows a video file in place of the camera, with a box around each object. Only debug builds have it.
  *
  * Start it with `scripts/replay-on-device.sh`. Intent extras: `clip` is a file name in the
  * app's private files folder, and `fast` turns off real-time pacing.
  */
 class ReplayActivity : ComponentActivity() {
     private var frame by mutableStateOf<BitmapFrame?>(null)
+    private var objects by mutableStateOf(emptyList<ObjectMark>())
     private var status by mutableStateOf("")
+    private var detector: YoloDetector? = null
     private var source: VideoFileFrameSource? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,8 +48,8 @@ class ReplayActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                ReplayScreen(frame, status)
+            SheepCounterTheme {
+                ReplayScreen(frame, objects, status)
             }
         }
     }
@@ -54,10 +59,14 @@ class ReplayActivity : ComponentActivity() {
         val name = intent.getStringExtra("clip").orEmpty()
         val pace = if (intent.getBooleanExtra("fast", false)) Pace.AS_FAST_AS_POSSIBLE else Pace.REAL_TIME
         var frames = 0
+        val labels = sortedSetOf<String>()
         source = VideoFileFrameSource(filesDir.resolve(name), pace) { error ->
-            report(if (error == null) "Replay of $name finished: $frames frames" else "Replay of $name failed: $error")
+            report(if (error == null) "Replay of $name finished: $frames frames, found ${labels.joinToString().ifEmpty { "nothing" }}" else "Replay of $name failed: $error")
         }.also { source ->
             source.start {
+                val open = detector ?: YoloDetector.open(this).also { opened -> detector = opened }
+                objects = open.detect(it).map { found -> ObjectMark(found.box, found.label, isCounted = false) }
+                objects.mapTo(labels) { mark -> mark.label }
                 frames++
                 frame = it
                 status = "$name  frame $frames  %.2f s".format(it.time.nanos / 1e9)
@@ -68,6 +77,8 @@ class ReplayActivity : ComponentActivity() {
     override fun onStop() {
         source?.stop()
         source = null
+        detector?.close()
+        detector = null
         super.onStop()
     }
 
@@ -78,15 +89,14 @@ class ReplayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReplayScreen(frame: BitmapFrame?, status: String) {
+private fun ReplayScreen(frame: BitmapFrame?, objects: List<ObjectMark>, status: String) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Box(contentAlignment = Alignment.Center) {
             if (frame != null) {
-                Image(
-                    bitmap = frame.bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Box(Modifier.aspectRatio(frame.width.toFloat() / frame.height)) {
+                    Image(frame.bitmap.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize())
+                    CountingOverlay(objects, travelDegrees = null)
+                }
             }
             Text(
                 text = status,

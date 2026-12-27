@@ -50,6 +50,9 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
     CountingMessage({
         SampleCounting(CountingFortySeven.copy(tally = Tally(), message = "Saved 47", hasVideoForFeedback = true))
     }),
+    CountingSpeed({
+        SampleCounting(CountingFortySeven.copy(speed = DetectionSpeed(24.4f, 38, "GPU", Heat.Light)))
+    }),
     CameraPermissionRefused({ SampleCounting(CountingUiState(CameraState.PermissionRefused, Tally())) }),
     CameraUnavailable({ SampleCounting(CountingUiState(CameraState.Unavailable, Tally(47))) }),
     Tallies({ TalliesScreen(SavedTallies, onBack = {}) }),

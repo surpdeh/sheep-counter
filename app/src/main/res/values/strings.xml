@@ -18,6 +18,14 @@
 
     <string name="counting_point">Counting point</string>
     <string name="recording_time">Recording %1$s</string>
+    <string name="detection_speed">%1$d frames a second, %2$d ms on the %3$s. Heat: %4$s</string>
+    <string name="heat_none">none</string>
+    <string name="heat_light">light</string>
+    <string name="heat_moderate">moderate</string>
+    <string name="heat_severe">severe</string>
+    <string name="heat_critical">critical</string>
+    <string name="heat_emergency">emergency</string>
+    <string name="heat_shutdown">shutting down</string>
     <string name="waiting_for_movement">Waiting for movement</string>
     <string name="moving_right">Moving right</string>
     <string name="moving_down_right">Moving down and right</string>
