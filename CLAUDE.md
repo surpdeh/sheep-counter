@@ -1,0 +1,53 @@
+# sheep-counter
+
+An open-source Android app that counts sheep live from the phone camera.
+The plan overview is issue #1. Each piece of work is its own issue.
+
+## Commands
+
+```
+bash scripts/cloud-setup.sh                               # install the Android SDK once
+./gradlew assembleDebug testDebugUnitTest lintDebug       # build, test, lint
+python3 scripts/check_media.py                            # no photos, video or weights in git
+python3 scripts/test_check_media.py                       # tests for that check
+bash scripts/launch-smoke.sh                              # needs a phone or emulator
+```
+
+## Architecture
+
+| Module | Holds | Android? |
+| --- | --- | --- |
+| `counting` | Core types, hardware interfaces, tracking and counting rules | No |
+| `testing` | Fakes for the hardware interfaces | No |
+| `detect` | `Detector` implementations | Yes |
+| `capture` | Camera and video, `FrameSource` implementations | Yes |
+| `feedback` | Sending feedback | Yes |
+| `app` | Screens (Jetpack Compose) and wiring | Yes |
+
+- Counting code is pure Kotlin with no `android.*` imports, so it is tested without a phone.
+- Hardware sits behind `FrameSource`, `Detector` and `Clock` in `counting`.
+- Frame timestamps (`FrameTime`) are the time base, never the wall clock. `Clock` only dates saved records.
+- Versions live in `gradle/libs.versions.toml`. `minSdk` is 29 (Android 10). The reference phone is a Galaxy S22 Ultra.
+
+## Privacy
+
+- Photos, video and frames of real sheep stay in private storage. They never go in the repo, issues, PRs or public logs, unless openly licensed.
+- Model weights are not committed.
+- Do not use drone footage for training or testing. The app is used from hand or gate height.
+- No keys or tokens in the app or the repo.
+
+## Licence
+
+The project is AGPL-3.0. Every dependency that ships in the app must be compatible with it.
+Say which licence a new dependency has in the PR.
+
+## Workflow
+
+- One issue, one branch, one PR that closes it. Roger reviews and merges.
+- The PR's **Verification** section carries the evidence. Anything not checked is marked **inconclusive**.
+- Verification levels:
+  1. Claude's cloud machine: counting rules, replayed clips and screen layouts. No usable emulator.
+  2. GitHub Actions emulator on every PR.
+  3. Live emulator on Roger's Linux machine.
+  4. Galaxy S22 Ultra: camera, speed, heat and real sheep.
+- No sheep model ships until Roger has reviewed the labelling rules, random label samples, the dataset split, and the comparison with the current model. The deciding measure is count error on held-out clips.

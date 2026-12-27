@@ -1,0 +1,3 @@
+# Small (under 200 kB) generated or openly licensed fixtures that may be committed.
+# One per line: path  # source and licence
+gradle/wrapper/gradle-wrapper.jar  # Gradle wrapper, Apache-2.0
