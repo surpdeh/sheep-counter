@@ -122,11 +122,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       API_LEVEL: 34
-      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
     outputs:
       screenshot-url: ${{ steps.screenshot.outputs.artifact-url }}
       recording-url: ${{ steps.recording.outputs.artifact-url }}
       replay-url: ${{ steps.replay.outputs.artifact-url }}
+      camera-url: ${{ steps.camera.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,7 +153,7 @@ jobs:
             /usr/local/lib/android/sdk/system-images/android-34
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}-pixel_6-1
+          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-1
 
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
@@ -221,6 +222,17 @@ jobs:
           overwrite: true
           retention-days: 30
 
+      - name: Upload the camera recording
+        id: camera
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/verify/camera/level-2/camera-flow.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
       - name: Upload emulator results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -261,6 +273,7 @@ jobs:
           SCREENSHOT_URL: ${{ needs.emulator.outputs.screenshot-url }}
           RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
           REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
+          CAMERA_URL: ${{ needs.emulator.outputs.camera-url }}
         run: |
           mkdir -p results
           python3 scripts/pr_report.py results > report.md

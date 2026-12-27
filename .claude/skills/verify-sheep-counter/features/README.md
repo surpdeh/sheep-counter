@@ -5,6 +5,8 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 ## Features
 
 - [Open the app](./open-the-app.md) covers first launch, leaving the app and coming back.
+- [Camera access and interruptions](./camera.md) covers refusal, rotation, the lock screen and Android closing the app.
+- [Correct the tally](./correct-the-tally.md) covers add one, subtract one and reset.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the tally for clips with a known answer.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.
@@ -24,7 +26,7 @@ An H1 title, one paragraph on what the user gets, then four H2 sections in this 
 - The block runs in `bash -euxo pipefail` from the repository root. The first command that fails ends it.
 - `drive` is on the `PATH`. Save files in `$OUT`.
 - A block starts from any state. A level 2 block starts with `drive launch`, or with a script that opens the app.
-- Wait for a name, never for a fixed time.
+- Wait for a name. Sleep only for something that has no name, such as the camera picture, and say so in `Gotchas`.
 - To check that something is absent, write `if <command>; then exit 1; fi`. Bash does not stop at a failed `! <command>`.
 - Give every sub-feature a check that fails when the behaviour breaks. If a check cannot run, say so in `Gotchas`.
 - Never weaken a check to make it pass. If a result is wrong today and an issue will fix it, check for exactly that
