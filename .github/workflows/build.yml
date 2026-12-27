@@ -5,28 +5,41 @@ on:
   push:
     branches: [main]
 
+# Uses no secrets. A pull request from a fork gets a read-only token and no comment;
+# its results are on the run's summary page.
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      apk-url: ${{ steps.apk.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Media check tests
-        run: python3 scripts/test_check_media.py -v
+      - name: Script tests
+        run: |
+          python3 scripts/test_check_media.py -v
+          python3 scripts/test_pr_report.py -v
 
       - name: Media check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python3 scripts/check_media.py
-          if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            python3 scripts/check_media.py --range "${{ github.event.pull_request.base.sha }}..HEAD"
+          if [ -n "$BASE_SHA" ]; then
+            python3 scripts/check_media.py --range "$BASE_SHA..HEAD"
           fi
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -43,10 +56,12 @@ jobs:
           cd ..
           ANDROID_SDK_DIR="$RUNNER_TEMP/android-sdk" bash "$(basename "$GITHUB_WORKSPACE")/scripts/cloud-setup.sh"
 
+      # Screenshot tests that run as unit tests are covered by testDebugUnitTest.
+      # --continue runs every test, so the report names all the failures.
       - name: Build, test and lint
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew assembleDebug testDebugUnitTest lintDebug
+          ./gradlew assembleDebug testDebugUnitTest lintDebug --continue
 
       - name: Check that the release app has no replay entry point
         run: |
@@ -59,18 +74,61 @@ jobs:
           bash scripts/replay.sh generate build/clips
           bash scripts/replay.sh run build/clips/*.mp4 build/clips/*.json | tee build/clips/report.json
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload the synthetic clips and their counts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: synthetic-clips
           path: build/clips
+          overwrite: true
           retention-days: 30
 
-  launch:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - name: Name the APK
+        if: ${{ !cancelled() }}
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          if [ -f "$apk" ]; then cp "$apk" "sheep-counter-${COMMIT::7}-debug.apk"; fi
 
-      - uses: actions/setup-java@v6
+      - name: Upload the APK
+        id: apk
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: sheep-counter-*-debug.apk
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload test and lint reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-reports
+          path: |
+            */build/test-results/**/*.xml
+            */build/reports/
+            */build/outputs/roborazzi/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+  emulator:
+    runs-on: ubuntu-latest
+    env:
+      API_LEVEL: 34
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+    outputs:
+      screenshot-url: ${{ steps.screenshot.outputs.artifact-url }}
+      recording-url: ${{ steps.recording.outputs.artifact-url }}
+      replay-url: ${{ steps.replay.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -82,20 +140,126 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Launch on an emulator
-        uses: reactivecircus/android-emulator-runner@v2.38.0
+      - name: Cache the system image and emulator snapshot
+        id: avd
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          api-level: 34
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-34
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-pixel_6-1
+
+      - name: Create the emulator snapshot
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_6
-          script: |
-            bash scripts/launch-smoke.sh build/evidence
-            ./gradlew :capture:connectedDebugAndroidTest
-            bash scripts/replay-on-device.sh capture/src/androidTest/assets/dropped-frames.mp4 build/evidence
+          force-avd-creation: false
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: echo "Snapshot created"
 
-      - uses: actions/upload-artifact@v7
-        if: always()
+      - name: Test and launch on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          name: launch-evidence
-          path: build/evidence
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          script: bash scripts/emulator-tests.sh build/evidence
+
+      - name: Upload the screenshot
+        id: screenshot
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/screenshot.png
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
           retention-days: 30
+
+      - name: Upload the recording
+        id: recording
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/recording.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload the replay recording
+        id: replay
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/replay.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload emulator results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-results
+          path: |
+            build/evidence/*.txt
+            */build/outputs/androidTest-results/
+            */build/reports/androidTests/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+  report:
+    needs: [build, emulator]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{build-reports,emulator-results}"
+          path: results
+
+      - name: Write the report
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          EMULATOR_RESULT: ${{ needs.emulator.result }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          APK_URL: ${{ needs.build.outputs.apk-url }}
+          SCREENSHOT_URL: ${{ needs.emulator.outputs.screenshot-url }}
+          RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
+          REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
+        run: |
+          mkdir -p results
+          python3 scripts/pr_report.py results > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update the PR comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ci-report -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@report.md >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report.md >/dev/null
+          fi

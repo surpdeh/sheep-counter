@@ -30,5 +30,5 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(project(":testing"))
     androidTestImplementation(libs.androidx.test.runner)
-    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

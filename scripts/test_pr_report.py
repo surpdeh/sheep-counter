@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+import pathlib
+import tempfile
+import unittest
+
+from pr_report import report
+
+PASSED = {"BUILD_RESULT": "success", "EMULATOR_RESULT": "success", "COMMIT": "abcdef1234"}
+
+
+def results(*cases):
+    directory = tempfile.TemporaryDirectory()
+    nested = pathlib.Path(directory.name, "module", "test-results")
+    nested.mkdir(parents=True)
+    (nested / "TEST-a.xml").write_text(f"<testsuite>{''.join(cases)}</testsuite>")
+    return directory
+
+
+class ReportTest(unittest.TestCase):
+    def test_passing_run(self):
+        with results('<testcase classname="a.B" name="works"/>') as directory:
+            text = report(directory, {**PASSED, "APK_URL": "https://example/apk"})
+        self.assertIn("CI passed for abcdef1", text)
+        self.assertIn("1 tests ran, 0 failed.", text)
+        self.assertIn("[Debug APK](https://example/apk)", text)
+        self.assertNotIn("Screenshot", text)
+
+    def test_failed_test_is_named(self):
+        with results(
+            '<testcase classname="a.B" name="breaks"><failure message="no"/></testcase>',
+            '<testcase classname="a.B" name="crashes"><error message="no"/></testcase>',
+            '<testcase classname="a.B" name="ignored"><skipped/></testcase>',
+        ) as directory:
+            text = report(directory, {**PASSED, "BUILD_RESULT": "failure"})
+        self.assertIn("CI failed", text)
+        self.assertIn("2 tests ran, 2 failed.", text)
+        self.assertIn("- `a.B.breaks`", text)
+        self.assertIn("- `a.B.crashes`", text)
+
+    def test_failure_without_a_failed_test(self):
+        with results() as directory:
+            text = report(directory, {**PASSED, "EMULATOR_RESULT": "failure"})
+        self.assertIn("CI failed", text)
+        self.assertIn("look at the run log", text)
+
+    def test_partial_result_file_is_skipped(self):
+        with results('<testcase classname="a.B" name="works"/>') as directory:
+            pathlib.Path(directory, "partial.xml").write_text("")
+            text = report(directory, PASSED)
+        self.assertIn("1 tests ran, 0 failed.", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
