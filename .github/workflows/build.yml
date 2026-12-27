@@ -40,10 +40,30 @@ jobs:
           cd ..
           ANDROID_SDK_DIR="$RUNNER_TEMP/android-sdk" bash "$(basename "$GITHUB_WORKSPACE")/scripts/cloud-setup.sh"
 
+      - name: Install ffmpeg for the video replay tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Build, test and lint
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
           ./gradlew assembleDebug testDebugUnitTest lintDebug
+
+      - name: Check that the release app has no replay entry point
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          bash scripts/check-release.sh
+
+      - name: Count the synthetic clips
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          bash scripts/replay.sh generate build/clips
+          bash scripts/replay.sh run build/clips/*.mp4 build/clips/*.json | tee build/clips/report.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: synthetic-clips
+          path: build/clips
+          retention-days: 30
 
   launch:
     runs-on: ubuntu-latest
@@ -68,7 +88,10 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
-          script: bash scripts/launch-smoke.sh build/evidence
+          script: |
+            bash scripts/launch-smoke.sh build/evidence
+            ./gradlew :capture:connectedDebugAndroidTest
+            bash scripts/replay-on-device.sh capture/src/androidTest/assets/dropped-frames.mp4 build/evidence
 
       - uses: actions/upload-artifact@v7
         if: always()

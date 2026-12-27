@@ -11,6 +11,10 @@ bash scripts/cloud-setup.sh                               # install the Android 
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
+bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
+bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
+bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
+bash scripts/check-release.sh                             # no replay entry point in the release app
 ```
 
 ## Architecture
@@ -18,7 +22,8 @@ bash scripts/launch-smoke.sh                              # needs a phone or emu
 | Module | Holds | Android? |
 | --- | --- | --- |
 | `counting` | Core types, hardware interfaces, tracking and counting rules | No |
-| `testing` | Fakes for the hardware interfaces | No |
+| `testing` | Fakes for the hardware interfaces, synthetic clips with known tallies | No |
+| `replay` | Command-line clip maker and runner. Not in the app | No |
 | `detect` | `Detector` implementations | Yes |
 | `capture` | Camera and video, `FrameSource` implementations | Yes |
 | `feedback` | Sending feedback | Yes |
