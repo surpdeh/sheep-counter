@@ -45,6 +45,9 @@ jobs:
           java-version: 21
           cache: gradle
 
+      - name: Install ffmpeg for the video replay tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       # Installs into an empty directory, so the cloud setup script is tested too.
       # Run from the directory above the checkout, as a cloud environment runs it.
       - name: Run the cloud setup script
@@ -59,6 +62,25 @@ jobs:
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
           ./gradlew assembleDebug testDebugUnitTest lintDebug --continue
+
+      - name: Check that the release app has no replay entry point
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          bash scripts/check-release.sh
+
+      - name: Count the synthetic clips
+        run: |
+          unset ANDROID_HOME ANDROID_SDK_ROOT
+          bash scripts/replay.sh generate build/clips
+          bash scripts/replay.sh run build/clips/*.mp4 build/clips/*.json | tee build/clips/report.json
+
+      - name: Upload the synthetic clips and their counts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-clips
+          path: build/clips
+          overwrite: true
+          retention-days: 30
 
       - name: Name the APK
         if: ${{ !cancelled() }}
@@ -100,6 +122,7 @@ jobs:
     outputs:
       screenshot-url: ${{ steps.screenshot.outputs.artifact-url }}
       recording-url: ${{ steps.recording.outputs.artifact-url }}
+      replay-url: ${{ steps.replay.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,6 +194,17 @@ jobs:
           overwrite: true
           retention-days: 30
 
+      - name: Upload the replay recording
+        id: replay
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/replay.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
       - name: Upload emulator results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -178,8 +212,8 @@ jobs:
           name: emulator-results
           path: |
             build/evidence/*.txt
-            app/build/outputs/androidTest-results/
-            app/build/reports/androidTests/
+            */build/outputs/androidTest-results/
+            */build/reports/androidTests/
           if-no-files-found: ignore
           overwrite: true
           retention-days: 30
@@ -210,6 +244,7 @@ jobs:
           APK_URL: ${{ needs.build.outputs.apk-url }}
           SCREENSHOT_URL: ${{ needs.emulator.outputs.screenshot-url }}
           RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
+          REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
         run: |
           mkdir -p results
           python3 scripts/pr_report.py results > report.md

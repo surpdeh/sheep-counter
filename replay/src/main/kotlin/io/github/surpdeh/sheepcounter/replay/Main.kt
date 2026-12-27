@@ -1,0 +1,39 @@
+package io.github.surpdeh.sheepcounter.replay
+
+import io.github.surpdeh.sheepcounter.counting.Pace
+import io.github.surpdeh.sheepcounter.testing.SyntheticClips
+import java.io.File
+import kotlin.system.exitProcess
+import kotlinx.serialization.encodeToString
+
+private const val USAGE = """usage:
+  replay.sh generate <folder>                     write each synthetic clip as .mp4 and .json
+  replay.sh run [--real-time] <clip.mp4|.json>... count clips and print the result as JSON"""
+
+fun main(arguments: Array<String>) {
+    val rest = arguments.drop(1)
+    when (arguments.firstOrNull()) {
+        "generate" -> generate(File(rest.singleOrNull() ?: fail()))
+        "run" -> {
+            val (flags, inputs) = rest.partition { it.startsWith("--") }
+            if (inputs.isEmpty() || flags.any { it != "--real-time" }) fail()
+            val pace = if (flags.isEmpty()) Pace.AS_FAST_AS_POSSIBLE else Pace.REAL_TIME
+            println(json.encodeToString(inputs.map { run(File(it), pace) }))
+        }
+        else -> fail()
+    }
+}
+
+private fun generate(folder: File) {
+    folder.mkdirs()
+    for (clip in SyntheticClips.all) {
+        clip.writeMp4(folder.resolve("${clip.name}.mp4"))
+        folder.resolve("${clip.name}.json").writeText(json.encodeToString(clip.toBoxList()))
+        System.err.println("${clip.name}: ${clip.frameTimes.size} frames, true tally ${clip.expectedTally}")
+    }
+}
+
+private fun fail(): Nothing {
+    System.err.println(USAGE)
+    exitProcess(2)
+}
