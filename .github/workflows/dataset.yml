@@ -2,10 +2,10 @@ name: dataset
 
 on:
   pull_request:
-    paths: ["scripts/*dataset*", "scripts/*labels*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", ".github/workflows/dataset.yml"]
   push:
     branches: [main]
-    paths: ["scripts/*dataset*", "scripts/*labels*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", ".github/workflows/dataset.yml"]
 
 permissions:
   contents: read
@@ -26,10 +26,25 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends ffmpeg
-          pip install -r scripts/dataset-requirements.txt "moto[server]==5.2.7"
+          pip install -r scripts/dataset-requirements.txt "moto[server]==5.2.7" playwright==1.63.0
+          playwright install ffmpeg
 
       - name: Dataset tool tests
         run: python3 scripts/test_dataset.py -v
 
       - name: Label tool tests
         run: python3 scripts/test_labels.py -v
+
+      - name: Label review tests
+        run: python3 scripts/test_review.py -v
+
+      - name: Review page tests
+        run: python3 scripts/test_review_page.py -v
+
+      - name: Record a review of openly licensed photos
+        run: python3 scripts/review_demo.py build/review-demo
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: label-review
+          path: build/review-demo

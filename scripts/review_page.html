@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label review</title>
+<meta name="claude:search" content="A tool to check a sample of labels on pictures of sheep, one picture at a time, by thumb or by keyboard. It then shows whether the labels passed and lets the reviewer approve which days are used to train and to test.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1b1b1a);
+  --stage: light-dark(#e9e9e7, #111110);
+  --raised: light-dark(#f3f3f1, #2a2a28);
+  --line: light-dark(#8a8a85, #72726d);
+  --ink: light-dark(#1b1b1a, #f0f0ed);
+  --quiet: light-dark(#5a5a56, #b4b4ae);
+  --bad: light-dark(#b3261e, #ff9a90);
+  --accent: #ffd60a;
+  --on-accent: #1b1b1a;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+body.fixed-height { height: 100dvh; overflow: hidden; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 20px; line-height: 1.25; }
+h2 { font-size: 18px; line-height: 1.25; }
+small, .quiet { font-size: 14px; color: var(--quiet); }
+.bad { color: var(--bad); font-weight: 600; }
+
+header { display: flex; align-items: center; gap: 4px 20px; flex-wrap: wrap; padding: 0 12px; }
+nav { display: flex; gap: 20px; }
+nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--quiet);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+nav a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+a:focus-visible, button:focus-visible, svg:focus-visible, summary:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+button[aria-pressed=true]::before { content: "✓ "; }
+kbd {
+  display: none;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+@media (hover: hover) and (pointer: fine) { kbd { display: inline-block; } }
+
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  border-block: 2px solid var(--bad);
+}
+main { flex: 1; min-height: 0; }
+.notice { max-width: 560px; margin: 0 auto; padding: 48px 16px; display: grid; gap: 16px; justify-items: start; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+#review { height: 100%; }
+#sample { height: 100%; display: flex; flex-direction: column; }
+#progress { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 4px 12px 6px; font-size: 14px; }
+#stage { position: relative; flex: 1; min-height: 0; background: var(--stage); }
+#view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#view:focus-visible { outline-offset: -3px; }
+#pictureNote {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+}
+#view rect, #view circle { fill: none; vector-effect: non-scaling-stroke; }
+.halo { stroke: rgb(0 0 0 / .65); stroke-width: 7; }
+.chosen { stroke: var(--accent); stroke-width: 3; }
+.earlier { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.other { stroke: #fff; stroke-width: 1.5; opacity: .75; }
+.other.sheep { stroke: #fff3a6; }
+.other.unclear { stroke: #ff5cff; stroke-dasharray: 6 4; }
+#view .target { pointer-events: all; cursor: move; }
+#view .corner { fill: #fff; stroke: #000; stroke-width: 1.5; pointer-events: none; }
+.bare .boxes { display: none; }
+#zoom { position: absolute; top: 8px; right: 8px; }
+
+#ask { padding: 8px 12px 0; min-height: 120px; }
+#steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-height: 56px; text-align: center; }
+#steps button { flex: none; }
+#status { white-space: pre-line; }
+#choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+}
+#choices button { min-height: 60px; padding-inline: 6px; }
+@media (min-width: 760px) {
+  #ask, #steps, #choices { width: 100%; max-width: 760px; margin-inline: auto; }
+  #ask { text-align: center; height: 76px; }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  #sample { display: grid; grid-template: "stage progress" auto "stage ask" 1fr "stage steps" auto "stage choices" auto / minmax(0, 1fr) 320px; }
+  #progress { grid-area: progress; }
+  #stage { grid-area: stage; }
+  #ask { grid-area: ask; height: auto; text-align: start; }
+  #steps { grid-area: steps; }
+  #choices { grid-area: choices; }
+}
+
+#dataset { max-width: 900px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 32px; }
+#dataset section { display: grid; gap: 10px; justify-items: start; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--stage); text-align: start; }
+th { font-size: 14px; color: var(--quiet); }
+.number { text-align: end; }
+#days { width: 100%; }
+.day { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--stage); }
+.day small { display: block; }
+.sides { display: flex; flex: none; gap: 6px; }
+.sides button { padding-inline: 12px; }
+.sides [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); opacity: 1; }
+textarea { width: 100%; height: 160px; margin-top: 8px; font: 14px/1.4 ui-monospace, monospace; }
+details { width: 100%; }
+summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+@media (max-width: 640px) {
+  thead { display: none; }
+  tbody, tr { display: block; }
+  tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--stage); }
+  td { display: flex; justify-content: space-between; gap: 8px; padding: 0; border: 0; }
+  td::before { content: attr(data-heading); color: var(--quiet); font-size: 14px; }
+  td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  td:first-child::before { content: none; }
+}
+@media (prefers-reduced-motion: no-preference) { button { transition: background-color .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="Views"><a href="#review">Review</a><a href="#dataset">Dataset</a></nav>
+  <small id="localOnly" hidden>Saved in this browser only</small>
+</header>
+<div id="alert" class="alert" role="alert" hidden><span id="alertText"></span><button id="alertOpen">Open it</button></div>
+<main>
+  <div id="loading" class="notice" role="status">Loading the samples and saved answers</div>
+  <div id="loadFailed" class="notice" role="alert" hidden>
+    <h1>The review did not load</h1>
+    <p id="loadReason"></p>
+    <button id="reload" class="main">Try again</button>
+  </div>
+
+  <div id="review" hidden>
+    <div id="sample">
+      <div id="progress"></div>
+      <div id="stage">
+        <svg id="view" tabindex="-1" role="img" aria-label="Picture with the box to check">
+          <clipPath id="crop"><rect id="cropArea"/></clipPath>
+          <image id="picture" preserveAspectRatio="none"/>
+          <g id="boxes" class="boxes"></g>
+          <g id="handles" class="boxes"></g>
+        </svg>
+        <button id="zoom"><span></span><kbd>Z</kbd></button>
+        <div id="pictureNote"><span id="pictureText" role="status"></span><button id="pictureRetry">Try again</button></div>
+      </div>
+      <div id="ask"><h1 id="question" aria-live="polite"></h1><p id="hint" class="quiet"></p></div>
+      <div id="steps">
+        <button id="back">Back<kbd>←</kbd></button>
+        <small id="status"></small>
+        <button id="forward">Forward<kbd>→</kbd></button>
+      </div>
+      <div id="choices">
+        <button id="wrong"><span></span><kbd>W</kbd></button>
+        <button id="fix"><span></span><kbd>F</kbd></button>
+        <button id="right" class="main"><span></span><kbd>R</kbd></button>
+        <button id="cancelBox">Cancel<kbd>Esc</kbd></button>
+        <button id="saveBox" class="main">Save box<kbd>Enter</kbd></button>
+      </div>
+    </div>
+    <div id="end" class="notice" aria-live="polite">
+      <h1 id="endTitle"></h1>
+      <p id="endText"></p>
+      <div class="actions">
+        <button id="endBack">Back</button>
+        <button id="endNext" class="main"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dataset" hidden>
+    <section>
+      <h1>Result of review 2</h1>
+      <p id="resultText"></p>
+      <div id="resultCounts"></div>
+    </section>
+    <section>
+      <h2>What is in the dataset</h2>
+      <table><thead><tr id="headings"></tr></thead><tbody id="rows"></tbody></table>
+    </section>
+    <section>
+      <h2>Days to train and to test</h2>
+      <p class="quiet">A whole day moves together, so pictures of the same day are never on both sides.</p>
+      <div id="days"></div>
+      <p id="trainTotal"></p>
+      <p id="testTotal"></p>
+    </section>
+    <section>
+      <button id="approve" class="main">Approve this dataset</button>
+      <p id="approveText"></p>
+    </section>
+    <details id="export" hidden>
+      <summary>Copy the answers for review.py record</summary>
+      <textarea id="exportText" readonly aria-label="Answers as JSON"></textarea>
+    </details>
+  </div>
+</main>
+
+<script type="module">
+const WAIT = 10_000;
+const DOUBLE_TAP = 250;
+const MIN_SIDE = 4;
+const TARGET = 44;
+const CLOSE_LEAST = 160;
+const PRELOAD = 4;
+
+const GROUPS = {
+  positive: { title: "Sheep boxes", one: "Sheep box" },
+  negative: { title: "Other areas", one: "Other area" },
+};
+const KINDS = {
+  sheep: {
+    question: () => "Is this box right for one sheep?",
+    hint: "It should be tight around the part you can see.",
+    wrong: "Not one sheep", fix: "Fix the box", right: "Right",
+  },
+  object: {
+    question: label => label === "ground" ? "Is this area free of sheep?" : `Is this ${label === "hay" ? "" : "a "}${label}, not a sheep?`,
+    hint: "",
+    wrong: "Wrong", fix: "Box the sheep", right: "Right",
+  },
+  area: {
+    question: () => "Is any sheep here missing a box?",
+    hint: "Look inside the yellow square.",
+    wrong: "Sheep missing", fix: "Box the sheep", right: "None missing",
+  },
+};
+const VERDICTS = { right: "right", wrong: "wrong", fixed: "wrong, new box saved" };
+const COLUMNS = [
+  ["Day", row => longDay(row.day)],
+  ["Place", row => row.place ?? "unknown"],
+  ["Angle", row => row.angle ?? "unknown"],
+  ["Photos and videos", row => row.originals],
+  ["Frames", row => row.frames],
+  ["Sheep", row => row.sheep],
+  ["Other", row => row.other],
+];
+const CORNERS = [[0, 1], [2, 1], [0, 3], [2, 3]];
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+const $ = id => document.getElementById(id);
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const longDay = day => new Date(`${day}T00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+const sameBox = (a, b) => a.every((side, i) => side === b[i]);
+
+function element(tag, properties = {}, ...children) {
+  const made = Object.assign(document.createElement(tag), properties);
+  made.append(...children);
+  return made;
+}
+
+function shape(tag, attributes) {
+  const made = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) made.setAttribute(name, value);
+  return made;
+}
+
+const rect = ([x1, y1, x2, y2], className) => shape("rect", { x: x1, y: y1, width: x2 - x1, height: y2 - y1, class: className });
+
+function limited(promise) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("There was no answer for 10 seconds.")), WAIT); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+function sharedStore(db, batch) {
+  let stops = [];
+  function watch(collection, changed) {
+    return new Promise((resolve, reject) => {
+      const query = db.collection(collection).where("batch", "==", batch.name);
+      stops.push(query.onSnapshot(found => {
+        if (found.metadata?.fromCache) return;
+        changed(found.docs.map(doc => doc.data()));
+        resolve();
+      }, reject));
+    });
+  }
+  return {
+    localOnly: false,
+    load: changed => Promise.all([
+      watch("decisions", decisions => changed({ decisions })),
+      watch("approvals", ([approval]) => changed({ approval })),
+    ]),
+    saveDecision: async decision => { await db.doc(`decisions/${batch.name}--${decision.id}`).set({ ...decision, batch: batch.name }); },
+    saveApproval: async approval => { await db.doc(`approvals/${batch.name}`).set({ ...approval, batch: batch.name, dataset: batch.dataset }); },
+    stop() { stops.forEach(stop => stop?.()); stops = []; },
+  };
+}
+
+function browserStore(batch) {
+  const key = path => `label-review:${path}`;
+  const read = path => JSON.parse(localStorage.getItem(key(path))) ?? undefined;
+  const write = (path, value) => localStorage.setItem(key(path), JSON.stringify(value));
+  return {
+    localOnly: true,
+    async load(changed) {
+      const decisions = batch.samples.map(sample => read(`decisions/${batch.name}--${sample.id}`)).filter(Boolean);
+      changed({ decisions, approval: read(`approvals/${batch.name}`) });
+    },
+    saveDecision: async decision => write(`decisions/${batch.name}--${decision.id}`, decision),
+    saveApproval: async approval => write(`approvals/${batch.name}`, approval),
+    stop() {},
+  };
+}
+
+let phase = "loading";
+let batch, store, samples;
+let saved = new Map(), saving = new Map(), unsaved = new Map();
+let approval, approving = false, approvalFailed = false;
+let split = {};
+let position = 0;
+let editing = null;
+let drag = null;
+let wide = false;
+let shown = { id: null, at: 0 };
+const pictures = new Map();
+
+const current = () => samples[position];
+const decisionFor = sample => saving.get(sample.id) ?? saved.get(sample.id);
+const locked = () => Boolean(approval) || approving;
+const tooSoon = () => performance.now() - shown.at < DOUBLE_TAP;
+const canAnswer = () => current() && !locked() && !saving.has(current().id) && pictures.get(current().id)?.state === "ready" && !tooSoon();
+
+function tally(group) {
+  const members = samples.filter(sample => sample.group === group);
+  const decided = members.map(decisionFor).filter(Boolean);
+  const wrong = decided.filter(decision => decision.verdict !== "right").length;
+  return { group, total: members.length, decided: decided.length, wrong, allowed: batch.allowed_wrong[group] };
+}
+
+const tallies = () => Object.keys(GROUPS).map(tally).filter(count => count.total);
+
+function result() {
+  const left = samples.filter(sample => !decisionFor(sample)).length;
+  const over = tallies().filter(count => count.wrong > count.allowed);
+  const reasons = over.map(count => `${GROUPS[count.group].title}: ${count.wrong} wrong, ${count.allowed} allowed.`).join(" ");
+  if (left || saving.size) {
+    const rest = left ? `${plural(left, "sample")} left to check.` : "Saving the last answers.";
+    const certain = over.length ? ` ${reasons} The labels cannot pass any more. Check the rest so that every mistake is found.` : "";
+    return { state: "open", title: "Not finished", text: rest + certain };
+  }
+  if (over.length) {
+    return { state: "failed", title: "Failed", text: `${reasons} The labels must be corrected and sampled again before they can be used for training.` };
+  }
+  return { state: "passed", title: "Passed", text: "Few enough labels were wrong in both groups." };
+}
+
+function sideTotals(side) {
+  const days = Object.keys(split).filter(day => split[day] === side);
+  const sum = (field, rows) => rows.reduce((total, row) => total + row[field], 0);
+  const rows = batch.rows.filter(row => days.includes(row.day));
+  const part = field => {
+    const all = sum(field, batch.rows);
+    return `${sum(field, rows)} ${field} (${all ? Math.round(100 * sum(field, rows) / all) : 0}%)`;
+  };
+  return { days: days.length, text: `${plural(days.length, "day")}, ${part("frames")}, ${part("sheep")}` };
+}
+
+const draftKey = () => `label-review:split/${batch.name}`;
+
+function readDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(draftKey())) ?? {};
+    return Object.fromEntries(Object.entries(draft).filter(([day]) => day in batch.split));
+  } catch {
+    return {};
+  }
+}
+
+function writeDraft() {
+  try { localStorage.setItem(draftKey(), JSON.stringify(split)); } catch {}
+}
+
+function received(news) {
+  if (news.decisions) {
+    const known = news.decisions.filter(decision => samples.some(sample => sample.id === decision.id) && decision.verdict in VERDICTS);
+    saved = new Map(known.map(({ id, verdict, box, decided_at }) => [id, { id, verdict, ...(verdict === "fixed" && { box }), decided_at }]));
+  }
+  if ("approval" in news) {
+    approval = news.approval;
+    if (approval) {
+      split = { ...approval.split };
+      stopFix();
+    }
+  }
+  if (phase === "ready") render();
+}
+
+async function load() {
+  store?.stop();
+  phase = "loading";
+  render();
+  try {
+    await limited((async () => {
+      const response = await fetch("./batch.json");
+      if (!response.ok) throw new Error(`batch.json answered ${response.status}.`);
+      batch = await response.json();
+      samples = Object.keys(GROUPS).flatMap(group => batch.samples.filter(sample => sample.group === group));
+      split = { ...batch.split, ...readDraft() };
+      const db = await window.claude?.use?.("db");
+      store = db ? sharedStore(db, batch) : browserStore(batch);
+      await store.load(received);
+    })());
+  } catch (error) {
+    store?.stop();
+    phase = "failed";
+    $("loadReason").textContent = `${error?.message ?? error} Nothing can be answered until the saved answers are here.`;
+    return render();
+  }
+  phase = "ready";
+  position = nextUnchecked(0);
+  buildDataset();
+  render();
+}
+
+function nextUnchecked(from) {
+  const order = [...samples.keys()].map(i => (from + i) % samples.length);
+  return order.find(i => !decisionFor(samples[i])) ?? samples.length;
+}
+
+function go(to) {
+  stopFix();
+  position = clamp(to, 0, samples.length);
+  render();
+}
+
+async function answer(verdict, box) {
+  if (!canAnswer()) return;
+  const sample = current();
+  const decision = { id: sample.id, verdict, ...(box && { box }), decided_at: new Date().toISOString() };
+  saving.set(sample.id, decision);
+  unsaved.delete(sample.id);
+  go(nextUnchecked(position + 1));
+  try {
+    await limited(store.saveDecision(decision));
+    saved.set(sample.id, decision);
+  } catch {
+    unsaved.set(sample.id, decision);
+  }
+  saving.delete(sample.id);
+  render();
+}
+
+async function approve() {
+  if (locked() || result().state !== "passed") return;
+  const given = { split: { ...split }, decided_at: new Date().toISOString() };
+  approving = true;
+  approvalFailed = false;
+  render();
+  try {
+    await limited(store.saveApproval(given));
+    approval = given;
+  } catch {
+    approvalFailed = true;
+  }
+  approving = false;
+  render();
+}
+
+function startFix() {
+  if (!canAnswer()) return;
+  const sample = current();
+  const [x1, y1, x2, y2] = sample.box;
+  const [w, h] = [(x2 - x1) / 4, (y2 - y1) / 4];
+  const start = sample.group === "positive" ? sample.box : [x1 + w, y1 + h, x2 - w, y2 - h];
+  editing = tidy(decisionFor(sample)?.box ?? start);
+  shown.at = performance.now();
+  render();
+  $("view").focus({ preventScroll: true });
+}
+
+function stopFix() {
+  editing = drag = null;
+  $("view").blur();
+}
+
+function cancelFix() {
+  if (tooSoon()) return;
+  stopFix();
+  shown.at = performance.now();
+  render();
+}
+
+function saveFix() {
+  if (editing && !$("saveBox").disabled) answer("fixed", editing);
+}
+
+const tidy = box => box.map(side => Math.round(side * 10) / 10);
+
+function closeUp(sample) {
+  const box = decisionFor(sample)?.box ?? sample.box;
+  const all = [0, 1].map(side => Math.min(sample.box[side], box[side])).concat([2, 3].map(side => Math.max(sample.box[side], box[side])));
+  const longer = Math.max(all[2] - all[0], all[3] - all[1]);
+  const [x, y] = [0, 1].map(side => Math.max(longer, (CLOSE_LEAST - all[side + 2] + all[side]) / 2));
+  const [x1, y1, x2, y2] = sample.crop;
+  return [Math.max(x1, all[0] - x), Math.max(y1, all[1] - y), Math.min(x2, all[2] + x), Math.min(y2, all[3] + y)];
+}
+
+const visible = sample => wide ? sample.crop : closeUp(sample);
+
+function toggleZoom() {
+  drag = null;
+  wide = !wide;
+  render();
+}
+
+function moveBox(box, dx, dy) {
+  const [x1, y1, x2, y2] = current().crop;
+  const x = clamp(dx, x1 - box[0], x2 - box[2]);
+  const y = clamp(dy, y1 - box[1], y2 - box[3]);
+  editing = tidy([box[0] + x, box[1] + y, box[2] + x, box[3] + y]);
+  drawBoxes();
+}
+
+function moveCorner(box, [xSide, ySide], dx, dy) {
+  const crop = current().crop;
+  const next = [...box];
+  for (const [side, by] of [[xSide, dx], [ySide, dy]]) {
+    const [low, high] = side < 2 ? [crop[side], box[side + 2] - MIN_SIDE] : [box[side - 2] + MIN_SIDE, crop[side]];
+    next[side] = clamp(box[side] + by, low, high);
+  }
+  editing = tidy(next);
+  drawBoxes();
+}
+
+function framePoint(x, y) {
+  return new DOMPoint(x, y).matrixTransform($("view").getScreenCTM().inverse());
+}
+
+function drawHandles() {
+  $("handles").replaceChildren();
+  if (!editing) return;
+  const bounds = $("view").getBoundingClientRect();
+  const [start, end] = [framePoint(bounds.left, bounds.top), framePoint(bounds.right, bounds.bottom)];
+  const pixel = (end.x - start.x) / bounds.width;
+  const size = TARGET * pixel;
+  const reach = (low, high) => Math.min(size / 4, (high - low) / 3);
+  const [inX, inY] = [reach(editing[0], editing[2]), reach(editing[1], editing[3])];
+  for (const [xSide, ySide] of CORNERS) {
+    const x = clamp(xSide === 0 ? editing[0] + inX - size : editing[2] - inX, start.x, end.x - size);
+    const y = clamp(ySide === 1 ? editing[1] + inY - size : editing[3] - inY, start.y, end.y - size);
+    const target = rect([x, y, x + size, y + size], "target");
+    target.corner = [xSide, ySide];
+    target.style.cursor = (xSide === 0) === (ySide === 1) ? "nwse-resize" : "nesw-resize";
+    const out = 5 * pixel;
+    const cx = editing[xSide] + (xSide === 0 ? -out : out);
+    const cy = editing[ySide] + (ySide === 1 ? -out : out);
+    $("handles").append(target, shape("circle", { cx, cy, r: 6 * pixel, class: "corner" }));
+  }
+}
+
+function drawBoxes() {
+  const sample = current();
+  const box = editing ?? decisionFor(sample)?.box ?? sample.box;
+  const drawn = sample.others.map(other => rect(other.box, `other ${other.label === "sheep" || other.label === "unclear" ? other.label : ""}`));
+  if (box !== sample.box && sample.group === "negative") drawn.push(rect(sample.box, "earlier"));
+  const inside = shape("g", { "clip-path": "url(#crop)" });
+  inside.append(...drawn);
+  $("boxes").replaceChildren(inside, rect(box, "halo"), rect(box, "chosen"));
+  drawHandles();
+  $("saveBox").disabled = Boolean(editing) && sameBox(editing, sample.box);
+}
+
+function fetchPicture(sample) {
+  if (pictures.has(sample.id)) return;
+  const image = new Image();
+  const picture = { state: "loading", image };
+  pictures.set(sample.id, picture);
+  image.src = `./crops/${encodeURIComponent(sample.id)}.jpg`;
+  const settle = state => () => {
+    picture.state = state;
+    if (current()?.id === sample.id) render();
+  };
+  image.decode().then(settle("ready"), settle("failed"));
+}
+
+function keepNearbyPictures() {
+  const near = samples.slice(position, position + PRELOAD + 1);
+  near.forEach(fetchPicture);
+  const keep = new Set([samples[position - 1], ...near].map(sample => sample?.id));
+  for (const id of pictures.keys()) if (!keep.has(id)) pictures.delete(id);
+}
+
+function hintFor(sample) {
+  const labels = new Set(sample.others.map(other => other.label));
+  return [
+    KINDS[sample.kind].hint,
+    labels.has("sheep") && "Pale yellow boxes are labelled sheep.",
+    labels.has("unclear") && "Dashed pink is unclear.",
+  ].filter(Boolean).join(" ");
+}
+
+function progressLine({ group, decided, total, wrong, allowed }) {
+  const count = element("span", { textContent: `${wrong} wrong of ${allowed} allowed`, className: wrong > allowed ? "bad" : "" });
+  return element("div", {}, `${GROUPS[group].title} ${decided} of ${total}, `, count);
+}
+
+function renderSample() {
+  const sample = current();
+  const kind = KINDS[sample.kind];
+  const decision = decisionFor(sample);
+  keepNearbyPictures();
+  const { state, image } = pictures.get(sample.id);
+  if (state === "ready" && shown.id !== sample.id) shown = { id: sample.id, at: performance.now() };
+
+  const [left, top, right, bottom] = visible(sample);
+  $("view").setAttribute("viewBox", `${left} ${top} ${right - left} ${bottom - top}`);
+  $("zoom").firstElementChild.textContent = wide ? "Zoom in" : "Show more";
+  $("zoom").hidden = state !== "ready" || sameBox(closeUp(sample), sample.crop);
+  const [x1, y1, x2, y2] = sample.crop;
+  $("view").toggleAttribute("hidden", state !== "ready");
+  for (const [name, value] of Object.entries({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 })) {
+    $("picture").setAttribute(name, value);
+    $("cropArea").setAttribute(name, value);
+  }
+  if (state === "ready") $("picture").setAttribute("href", image.src);
+  $("pictureNote").hidden = state === "ready";
+  $("pictureText").textContent = state === "failed" ? "The picture did not load" : "Loading the picture";
+  $("pictureRetry").hidden = state !== "failed";
+
+  const question = editing && sample.group === "negative" ? "Put the box around the sheep" : editing ? "Fit the box to the sheep" : kind.question(sample.label);
+  if ($("question").textContent !== question) $("question").textContent = question;
+  $("hint").textContent = editing ? "Drag a corner, or drag anywhere else to move the box." : hintFor(sample);
+  const members = samples.filter(other => other.group === sample.group);
+  const place = `${GROUPS[sample.group].one} ${members.indexOf(sample) + 1} of ${members.length}`;
+  const answered = saving.has(sample.id) ? "saving" : decision ? VERDICTS[decision.verdict] : "not checked";
+  $("status").textContent = `${place}:\n${answered}${locked() ? ". Approved, so it is locked" : ""}`;
+
+  for (const [id, verdict] of [["wrong", "wrong"], ["fix", "fixed"], ["right", "right"]]) {
+    $(id).firstElementChild.textContent = kind[id];
+    $(id).setAttribute("aria-pressed", decision?.verdict === verdict);
+    $(id).disabled = state !== "ready" || locked() || saving.has(sample.id);
+    $(id).hidden = Boolean(editing);
+  }
+  $("cancelBox").hidden = $("saveBox").hidden = !editing;
+  $("back").style.visibility = $("forward").style.visibility = editing ? "hidden" : "";
+  $("back").disabled = position === 0;
+  drawBoxes();
+}
+
+function renderEnd() {
+  const { state, title, text } = result();
+  const left = nextUnchecked(0) < samples.length;
+  $("endTitle").textContent = title;
+  $("endText").textContent = text;
+  $("endNext").textContent = left ? "Go to the next sample to check" : "Go to the dataset";
+  $("endNext").onclick = () => left ? go(nextUnchecked(0)) : (location.hash = "dataset");
+  $("endTitle").className = state === "failed" ? "bad" : "";
+}
+
+function buildDataset() {
+  const align = i => i > 2 ? "number" : "";
+  $("headings").replaceChildren(...COLUMNS.map(([heading], i) => element("th", { textContent: heading, scope: "col", className: align(i) })));
+  $("rows").replaceChildren(...batch.rows.map(row => element("tr", {}, ...COLUMNS.map(([heading, value], i) => {
+    const cell = element("td", { textContent: value(row), className: align(i) });
+    cell.dataset.heading = heading;
+    return cell;
+  }))));
+  $("days").replaceChildren(...Object.keys(batch.split).sort().map(day => {
+    const rows = batch.rows.filter(row => row.day === day);
+    const count = field => rows.reduce((total, row) => total + row[field], 0);
+    const sides = element("div", { className: "sides", role: "group", ariaLabel: longDay(day) }, ...["train", "test"].map(side => {
+      const button = element("button", { textContent: side === "train" ? "Train" : "Test" });
+      Object.assign(button.dataset, { day, side });
+      button.onclick = () => { split[day] = side; writeDraft(); render(); };
+      return button;
+    }));
+    return element("div", { className: "day" }, element("div", {}, longDay(day), element("small", { textContent: `${plural(count("frames"), "frame")}, ${count("sheep")} sheep` })), sides);
+  }));
+}
+
+function whyNotApprove(state, train, test) {
+  if (approving) return "Saving the approval.";
+  if (state === "open") return "Finish the review first.";
+  if (state === "failed") return "The labels failed the review, so this dataset cannot be approved.";
+  if (!train.days || !test.days) return `Put at least one day in ${train.days ? "Test" : "Train"}.`;
+  return "";
+}
+
+function renderDataset() {
+  const { state, title, text } = result();
+  const [train, test] = [sideTotals("train"), sideTotals("test")];
+  $("resultText").replaceChildren(element("strong", { textContent: `${title}. `, className: state === "failed" ? "bad" : "" }), text);
+  $("resultCounts").replaceChildren(...tallies().map(progressLine));
+  $("trainTotal").textContent = `Train: ${train.text}`;
+  $("testTotal").textContent = `Test: ${test.text}`;
+  for (const button of $("days").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", split[button.dataset.day] === button.dataset.side);
+    button.disabled = locked();
+  }
+  const why = whyNotApprove(state, train, test);
+  $("approve").hidden = Boolean(approval);
+  $("approve").disabled = Boolean(why);
+  $("approveText").textContent = approval
+    ? `Approved on ${new Date(approval.decided_at).toLocaleString("en-AU", { dateStyle: "long", timeStyle: "short" })}. The answers and the days are locked.`
+    : why || "Approving locks the answers and the days.";
+  $("export").hidden = !store.localOnly || state === "open";
+  $("exportText").value = JSON.stringify({ decisions: samples.map(sample => saved.get(sample.id)), ...(approval && { approval }) }, null, 2);
+}
+
+function renderAlert() {
+  const lost = samples.filter(sample => unsaved.has(sample.id) && saved.get(sample.id)?.decided_at !== unsaved.get(sample.id).decided_at);
+  const name = sample => `${GROUPS[sample.group].one.toLowerCase()} ${samples.filter(other => other.group === sample.group).indexOf(sample) + 1}`;
+  const parts = [
+    lost.length && `Not saved: ${lost.slice(0, 3).map(name).join(", ")}${lost.length > 3 ? ` and ${lost.length - 3} more` : ""}. Answer again.`,
+    approvalFailed && "The approval was not saved. Approve again.",
+  ].filter(Boolean);
+  $("alert").hidden = !parts.length;
+  $("alertText").textContent = parts.join(" ");
+  $("alertOpen").hidden = !lost.length;
+  $("alertOpen").onclick = () => { location.hash = "review"; go(samples.indexOf(lost[0])); };
+}
+
+const viewName = () => location.hash === "#dataset" ? "dataset" : "review";
+
+function render() {
+  const ready = phase === "ready";
+  const view = viewName();
+  $("loading").hidden = phase !== "loading";
+  $("loadFailed").hidden = phase !== "failed";
+  for (const name of ["review", "dataset"]) {
+    $(name).hidden = !ready || view !== name;
+    document.querySelector(`nav a[href="#${name}"]`).toggleAttribute("aria-current", view === name);
+  }
+  document.body.classList.toggle("fixed-height", ready && view === "review");
+  $("localOnly").hidden = !store?.localOnly;
+  $("alert").hidden = true;
+  if (!ready) return;
+  renderAlert();
+  if (view === "dataset") return renderDataset();
+  $("sample").hidden = !current();
+  $("end").hidden = Boolean(current());
+  $("progress").replaceChildren(...tallies().map(progressLine));
+  current() ? renderSample() : renderEnd();
+}
+
+const view = $("view");
+const showBoxes = bare => view.classList.toggle("bare", bare);
+
+view.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button) return;
+  view.setPointerCapture(event.pointerId);
+  if (!editing) return showBoxes(true);
+  drag = { from: framePoint(event.clientX, event.clientY), box: editing, corner: event.target.corner };
+});
+view.addEventListener("pointermove", event => {
+  if (!drag || !event.isPrimary) return;
+  const to = framePoint(event.clientX, event.clientY);
+  const [dx, dy] = [to.x - drag.from.x, to.y - drag.from.y];
+  drag.corner ? moveCorner(drag.box, drag.corner, dx, dy) : moveBox(drag.box, dx, dy);
+});
+for (const name of ["pointerup", "pointercancel"]) view.addEventListener(name, () => { drag = null; showBoxes(false); });
+view.addEventListener("contextmenu", event => event.preventDefault());
+new ResizeObserver(() => { if (phase === "ready" && editing) drawHandles(); }).observe(view);
+
+$("wrong").onclick = () => answer("wrong");
+$("right").onclick = () => answer("right");
+$("fix").onclick = startFix;
+$("zoom").onclick = toggleZoom;
+$("cancelBox").onclick = cancelFix;
+$("saveBox").onclick = saveFix;
+$("back").onclick = $("endBack").onclick = () => go(position - 1);
+$("forward").onclick = () => go(position + 1);
+$("pictureRetry").onclick = () => { pictures.delete(current().id); render(); };
+$("approve").onclick = approve;
+$("reload").onclick = load;
+$("exportText").onfocus = () => $("exportText").select();
+
+function fixKey(event) {
+  if (event.key in ARROWS) {
+    const [x1, y1, x2, y2] = visible(current());
+    const step = Math.max(1, Math.round(Math.max(x2 - x1, y2 - y1) / 240));
+    const [dx, dy] = ARROWS[event.key].map(direction => direction * step);
+    return () => event.shiftKey ? moveCorner(editing, [2, 3], dx, dy) : moveBox(editing, dx, dy);
+  }
+  if (event.key === "Enter" && !event.target.closest("button, a")) return saveFix;
+  if (event.key === "Escape") return cancelFix;
+}
+
+function reviewKey(event) {
+  if (event.key === "ArrowLeft") return () => go(position - 1);
+  if (event.key === "ArrowRight") return () => go(position + 1);
+  if (event.repeat) return;
+  return { r: () => answer("right"), w: () => answer("wrong"), f: startFix }[event.key.toLowerCase()];
+}
+
+addEventListener("keydown", event => {
+  if (phase !== "ready" || viewName() !== "review" || event.ctrlKey || event.metaKey || event.altKey) return;
+  const anytime = { h: () => showBoxes(true), z: () => { if (!event.repeat && !$("zoom").hidden) toggleZoom(); } };
+  const act = anytime[event.key.toLowerCase()] ?? (editing ? fixKey : reviewKey)(event);
+  if (!act) return;
+  event.preventDefault();
+  act();
+});
+addEventListener("keyup", event => { if (event.key.toLowerCase() === "h") showBoxes(false); });
+addEventListener("blur", () => showBoxes(false));
+addEventListener("hashchange", render);
+
+load();
+</script>
+</body>
+</html>

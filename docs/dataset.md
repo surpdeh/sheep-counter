@@ -93,6 +93,60 @@ Each box holds:
 | `score` | How sure the detector was. Leave it out on a corrected box |
 | `lamb` | `true` on a lamb, which is labelled `sheep`. Otherwise leave it out |
 
+## Review labels before training
+
+Nobody trains on labels that Roger has not checked. `scripts/review.py training` is the only command that
+gives out training files, and it refuses until a review has passed and its dataset is approved.
+
+1. Record a dataset version that holds the labels, then pick a sample of it:
+
+   ```
+   scripts/dataset.py snapshot labels-1
+   scripts/review.py sample review-1 --version labels-1 --revision fixed-1
+   ```
+
+   If the dataset holds videos, add `--timezone`, such as `--timezone Australia/Sydney`. Videos record the time in UTC, so
+   one local day can otherwise look like two.
+
+2. Write the page and its pictures to a directory outside git:
+
+   ```
+   scripts/review.py page review-1 <empty directory>
+   ```
+
+3. Publish that directory as a private claude.ai page with the `db` capability. Only its owner can open it.
+   Do not share it, because it holds private photos. To check the page without publishing it, serve the directory with
+   `python3 -m http.server`. Answers then stay in that browser.
+4. Roger answers each sample, then approves the days for training and testing on the **Dataset** view.
+5. Save the `decisions` and `approvals` of the page as `{"decisions": [...], "approval": {...}}`, and store them:
+
+   ```
+   scripts/review.py record review-1 answers.json --reviewer Roger
+   scripts/review.py status review-1
+   ```
+
+6. If the batch passed and was approved, write the training files:
+
+   ```
+   scripts/review.py training review-1 <empty directory outside git>
+   ```
+
+   If it failed, write the corrected labels, look over the rest by hand, and start again with a new revision:
+
+   ```
+   scripts/review.py correct review-1 <empty directory>
+   scripts/labels.py put fixed-2 <directory>
+   ```
+
+### How a batch is sampled and judged
+
+- A batch has up to 100 boxes marked `sheep` and 100 negatives. Up to 50 negatives are boxes of other things. The rest are areas without a box, half of them beside a sheep, because that is where a missed sheep is likely.
+- Samples are spread evenly over recording days and sheep heights. Small sheep are therefore sampled more often than they occur, so the share that is wrong is not the error rate of the whole dataset.
+- `unclear` boxes are not sampled.
+- At most 5% of each group may be wrong. A box that Roger had to fix counts as wrong.
+- Labels that failed cannot be sampled again until they are corrected.
+- The split names whole recording days, so pictures of one day are never on both sides. The proposed split moves the smallest days to test until it has a fifth of the frames.
+
 ## What is in the bucket
 
 | Folder | Holds |
@@ -100,7 +154,7 @@ Each box holds:
 | `originals/` | `<sha256>.<ext>`, byte for byte as received, and `<sha256>.json`, its record |
 | `frames/` | `<sha256 of the original>/<time in ms>.jpg` and `index.json` |
 | `labels/` | `<sha256 of the original>/<time in ms>/<revision>.json`. See [Labels](#labels) |
-| `reviews/` | Review results |
+| `reviews/` | `<review>/batch.json`, the samples, `results.json`, the decisions with their times and dataset version, and `approval.json`, the approved split |
 | `datasets/` | `<name>.json`, one for each version |
 | `models/` | Model weights |
 
