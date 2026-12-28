@@ -37,8 +37,11 @@ bash scripts/live-emulator.sh stop
 
 - `start` prints the `export` lines that point `adb` and Gradle at this emulator.
   Run the first line again in each new shell: it reuses a running emulator.
+- `start` returns when the home screen has stayed in front for about 15 seconds. If
+  Android says that an app is not responding, it taps **Wait**.
 - Each boot starts with clean data. For a clean device, `stop` and then `start`.
-- All agents share the one emulator, `emulator-5584`. Other emulators are left alone.
+- All agents share the one emulator, `emulator-5584`. `start` refuses while
+  another emulator is running in the account, because each one takes about 5 GB of memory.
 - The log is `~/.android/avd/sheep-counter.log`.
 
 ## Limits
@@ -48,4 +51,7 @@ bash scripts/live-emulator.sh stop
 - The emulator can reach the home network. Isolating it is not done yet.
 - Do not register the machine as a GitHub Actions runner. Any
   branch or pull request that runs a workflow could then run code on the machine.
-- Agents on other machines cannot connect. How they will is not decided.
+- Agents work on the machine itself, through Claude Code Remote Control. Agents on
+  other machines cannot reach the emulator.
+- The emulator runs at low priority, but a build or a boot can still load every
+  processor. Stop the emulator when you finish.

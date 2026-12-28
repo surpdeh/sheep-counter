@@ -17,6 +17,7 @@ avd=sheep-counter
 port=5584 # adb uses the next port up
 serial="emulator-$port"
 boot_timeout=300
+steady_checks=8 # the home screen must stay in front this many checks, 2 seconds apart
 log="$avd_home/$avd.log"
 kvm=/dev/kvm
 
@@ -42,7 +43,7 @@ cpu_flag() { grep -m1 -owE 'vmx|svm' /proc/cpuinfo || true; }
 
 missing_commands() {
     local name missing=()
-    for name in curl unzip git ffmpeg "$java"; do
+    for name in curl unzip git "$java"; do
         command -v "$name" >/dev/null || missing+=("${name##*/}")
     done
     echo "${missing[*]}"
@@ -159,6 +160,10 @@ check() {
     value="$(missing_commands)"
     item "Missing commands" "${value:-none}" "${value:+$(packages_fix)}"
 
+    value=found
+    command -v ffmpeg >/dev/null || value="not found (only needed for video clips; $(packages_fix))"
+    item "ffmpeg" "$value"
+
     echo
     if [ "$blocked" = 0 ]; then
         echo "This machine can host the emulator."
@@ -179,6 +184,16 @@ our_pids() {
             "$sdk/emulator/"*" -avd $avd -port $port "*) echo "${dir#/proc/}" ;;
         esac
     done
+}
+
+other_emulator_running() {
+    local dir args
+    for dir in /proc/[0-9]*; do
+        [ -O "$dir" ] || continue
+        args="$({ tr '\0' ' ' < "$dir/cmdline"; } 2>/dev/null || true)"
+        [[ "${args%% *}" == */emulator/* && "$args" == *" -avd "* && "$args" != *" -avd $avd "* ]] && return
+    done
+    return 1
 }
 
 end() {
@@ -206,6 +221,19 @@ booted() {
     local value
     value="$(timeout 10 "$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null 9>&- | tr -d '\r' || true)"
     [ "$value" = 1 ]
+}
+
+focused_window() {
+    timeout 10 "$adb" -s "$serial" shell dumpsys window 2>/dev/null 9>&- | grep -m1 'mCurrentFocus=' || true
+}
+
+tap_wait() {
+    local button left top right bottom
+    button="$(timeout 20 "$adb" -s "$serial" exec-out uiautomator dump /dev/tty 2>/dev/null 9>&- | tr '>' '\n' |
+        sed -n 's/.* text="Wait".* bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' || true)"
+    read -r left top right bottom <<<"$button" || true
+    [ -n "${bottom:-}" ] || return 0
+    timeout 10 "$adb" -s "$serial" shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)) 9>&- || true
 }
 
 install() {
@@ -238,7 +266,7 @@ end_failed_boot() {
 }
 
 start() {
-    local problem failure pids pid deadline
+    local problem failure pids pid deadline ready=0 steady=0
     mapfile -t problem < <(kvm_problem)
     [ "${#problem[@]}" = 0 ] || die "Cannot start: /dev/kvm is ${problem[0]}. Fix: ${problem[1]}"
     if [ ! -x "$sdk/emulator/emulator" ] || [ ! -x "$adb" ] || [ ! -f "$avd_home/$avd.ini" ]; then
@@ -262,35 +290,52 @@ start() {
         say "The emulator is running but has not booted yet."
         pid="${pids[0]}"
     else
+        if other_emulator_running; then
+            trap - EXIT
+            die "Cannot start: this account is already running another emulator. Stop it first, to protect the machine's memory."
+        fi
         if port_busy; then
             trap - EXIT
             die "Cannot start: another program is using port $port or $((port + 1)). It was left alone."
         fi
-        setsid "$sdk/emulator/emulator" -avd "$avd" -port "$port" -accel on -no-snapshot -wipe-data \
+        setsid nice -n 10 "$sdk/emulator/emulator" -avd "$avd" -port "$port" -accel on -no-snapshot -wipe-data \
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim </dev/null >"$log" 2>&1 9>&- &
         pid=$!
         started=("$pid")
     fi
 
-    say "Waiting up to $boot_timeout seconds for the emulator to boot."
+    say "Waiting up to $boot_timeout seconds for the emulator to boot and settle."
     deadline=$((SECONDS + boot_timeout))
-    while true; do
+    while [ "$steady" -lt "$steady_checks" ]; do
         failure=""
-        if ! alive "$pid"; then
-            failure="The emulator stopped before it booted."
-        elif booted; then
-            break
-        elif [ "$SECONDS" -ge "$deadline" ]; then
-            failure="The emulator did not boot within $boot_timeout seconds."
-        fi
+        alive "$pid" || failure="The emulator stopped before it was ready."
+        [ "$SECONDS" -lt "$deadline" ] || failure="The emulator was not ready within $boot_timeout seconds."
         if [ -n "$failure" ]; then
             say "$failure The end of $log:"
             tail -n 40 "$log" >&2 || true
             exit 1
         fi
+
+        if [ "$ready" = 0 ]; then
+            if booted; then
+                ready=1
+                # Dismisses the lock screen.
+                timeout 10 "$adb" -s "$serial" shell input keyevent 82 >/dev/null 9>&- || true
+            fi
+        else
+            # System UI can stop responding for a while after Android says it has booted.
+            case "$(focused_window)" in
+                *"Not Responding"*)
+                    steady=0
+                    say "Android says that an app is not responding. Tapping Wait."
+                    tap_wait
+                    ;;
+                *launcher*) steady=$((steady + 1)) ;;
+                *) steady=0 ;;
+            esac
+        fi
         sleep 2
     done
-    timeout 10 "$adb" -s "$serial" shell input keyevent 82 >/dev/null 9>&- || true
     trap - EXIT
     say "The emulator booted. Log: $log"
     print_exports
