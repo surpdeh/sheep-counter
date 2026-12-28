@@ -61,9 +61,10 @@ computer, give `run` or `track` a box list.
 bash scripts/replay-on-device.sh path/to/clip.mp4 build/evidence
 ```
 
-The script copies the clip into the debug app's private storage, counts it, and saves a screen
-recording that shows the line and the tally. With no arguments it plays the committed synthetic clip, in which the app's
-detector finds nothing. `detect/src/androidTest/assets/passing-objects.mp4` has objects that it does find.
+The script copies the clip into the debug app's private storage, counts it on the counting screen, and saves a screen
+recording. When the clip ends you can still use **−1**, **+1**, **Reset** and **Undo**. With no arguments it plays the
+committed synthetic clip, in which the app's detector finds nothing. `detect/src/androidTest/assets/passing-objects.mp4`
+has objects that it does find.
 
 Recordings of real sheep stay private. Do not attach that evidence to an issue or a PR.
 

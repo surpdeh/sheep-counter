@@ -8,7 +8,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 - [Camera access and interruptions](./camera.md) covers refusal, rotation, the lock screen and Android closing the app.
 - [Detect objects](./detect-objects.md) covers the labelled boxes, live and on a clip.
 - [Track animals](./track-animals.md) covers one number for each animal, also when it is hidden for a moment.
-- [Correct the tally](./correct-the-tally.md) covers add one, subtract one and reset.
+- [Live tally](./live-tally.md) covers the count on the camera screen, corrections, reset, undo and the vibration.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the counting line and the tally for clips with a known answer.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.

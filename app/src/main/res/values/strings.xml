@@ -13,6 +13,9 @@
     <string name="add_one">+1</string>
     <string name="add_one_description">Add one</string>
     <string name="reset">Reset</string>
+    <string name="reset_from">Reset from %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="vibrate_on_count">Vibrate on each count</string>
     <string name="objects_counted">Objects counted</string>
     <string name="corrected">Corrected %1$s</string>
 
@@ -27,6 +30,7 @@
     <string name="heat_emergency">emergency</string>
     <string name="heat_shutdown">shutting down</string>
     <string name="waiting_for_movement">Waiting for movement</string>
+    <string name="more_went_back">More went back than forward</string>
     <string name="moving_right">Moving right</string>
     <string name="moving_down_right">Moving down and right</string>
     <string name="moving_down">Moving down</string>

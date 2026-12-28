@@ -50,6 +50,14 @@ app/src/testDebug/screenshots/CountingSpeed-Sideways.png  # Drawn by ScreenTest,
 app/src/testDebug/screenshots/CountingSpeed-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/CountingSpeed-Upright.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/CountingSpeed-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingBelowZero-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingBelowZero-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingBelowZero-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingBelowZero-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingUndo-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingUndo-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingUndo-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingUndo-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 detect/src/androidTest/assets/moving-objects.mp4  # Pans over the reference picture below, same licences
 detect/src/androidTest/assets/passing-objects.mp4  # scripts/passing-objects.sh, from the reference picture below, same licences
 testing/src/main/resources/reference/picture.jpg  # scripts/desktop-reference.py, from scikit-image: astronaut (NASA, public domain), chelsea and coffee (CC0)

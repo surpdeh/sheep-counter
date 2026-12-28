@@ -2,7 +2,8 @@
 
 The counting engine finds the direction in which the animals walk, and locks a line at right angles to it through the
 counting point. It adds one for each animal that passes the line, and subtracts one that comes back. Clips with known
-tallies check it on a computer, and the debug app shows it at work. The live screen does not count yet (#13).
+tallies check it on a computer, and the debug app counts a clip on the same screen as the camera.
+[Live tally](./live-tally.md) covers that screen.
 
 ## Sub-features
 
@@ -52,6 +53,6 @@ grep "found .*cat.*person.* tally 2$" "$OUT/replay.txt"
   size only. The errors of the two ways partly cancel out in a tally, so it looks better than the tracking is.
 - The mistakes of the mobs are guesses. They compare one engine with another, and do not predict a count of sheep.
 - In `passing-objects.mp4` a person and two cats pass to the right, and the second cat comes back, so the true tally is 2.
-  `scripts/passing-objects.sh` draws it. Look at `replay.mp4` for the line, and for the tally at the bottom.
+  `scripts/passing-objects.sh` draws it. Look at `replay.mp4` for the line and the tally.
 - `replay-on-device.sh` makes its own recording. Do not run `drive record` at the same time.
 - The videos need `ffmpeg`.
