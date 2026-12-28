@@ -67,9 +67,15 @@ data class SyntheticClip(
             .filter { it !in droppedFrames }
             .map { FrameTime(it * 1_000_000_000L / FRAMES_PER_SECOND) }
 
-    /** What a perfect detector reports. A box behind the post shows only the part that sticks out. */
-    fun detectionsAt(time: FrameTime): List<Detection> =
-        boxes.mapNotNull { visiblePart(it.boxAt(time)) }.map { Detection(it, "sheep", 1f) }
+    /** The visible part of each box, by its index in the clip. A box behind the post shows only the part that sticks out. */
+    fun animalsAt(time: FrameTime): Map<Int, BoundingBox> = buildMap {
+        boxes.forEachIndexed { index, box -> visiblePart(box.boxAt(time))?.let { put(index, it) } }
+    }
+
+    /** What a perfect detector reports. */
+    fun detectionsAt(time: FrameTime): List<Detection> = animalsAt(time).values.map { Detection(it, "sheep", 1f) }
+
+    val scene: List<SceneFrame> get() = frameTimes.map { SceneFrame(it, animalsAt(it), detectionsAt(it)) }
 
     /** True crossings, in time order. A box crosses when all of it is over the line. `trackId` is its index. */
     fun trueCrossings(): List<Crossing> {
