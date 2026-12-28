@@ -54,6 +54,7 @@ SETTINGS = {
 
 MATCH_IOU = 0.5
 HEIGHT_BANDS = [32, 64, 128, 256]
+BAND_NAMES = [f"{low} to {high - 1}" for low, high in zip([0, *HEIGHT_BANDS], HEIGHT_BANDS)] + [f"{HEIGHT_BANDS[-1]} or more"]
 
 
 class Detection(typing.NamedTuple):
@@ -230,14 +231,18 @@ def frame_records(store, version=None):
     return {key: records[key] for key in chosen}
 
 
-def read_frame(store, key, sha):
+def read_checked(store, key, sha):
     stream = store.open(key)
     if stream is None:
         raise DatasetError(f"{key} is missing from the store")
     data = io.BytesIO()
     if digest(stream, copy_to=data)[0] != sha:
         raise DatasetError(f"{key} does not match its hash")
-    return Image.open(data).convert("RGB")
+    return data.getvalue()
+
+
+def read_frame(store, key, sha):
+    return Image.open(io.BytesIO(read_checked(store, key, sha))).convert("RGB")
 
 
 def is_unclear(box, areas):
@@ -362,10 +367,8 @@ def run_compare(store, args):
     rows.append(["Total", *add(counts for counts, _, _ in everything)])
     print(table(["Photo", "Automatic", "Corrected", "Matched", "Missed", "False", "In unclear area"], rows))
 
-    limits = [0, *HEIGHT_BANDS]
-    names = [f"{low} to {high - 1}" for low, high in zip(limits, HEIGHT_BANDS)] + [f"{limits[-1]} or more"]
     print()
-    bands = zip(names, add(true for _, true, _ in everything), add(missed for _, _, missed in everything))
+    bands = zip(BAND_NAMES, add(true for _, true, _ in everything), add(missed for _, _, missed in everything))
     print(table(["Height in pixels", "Corrected", "Missed"], bands))
     print(
         f"\nSheep boxes in {len(both)} frames. Boxes are matched one to one, highest overlap first, at IoU {MATCH_IOU} or more."
@@ -376,10 +379,15 @@ def run_compare(store, args):
         print(f"{alone} frames have only one of the two revisions and are left out.")
 
 
-def run_draw(store, args):
-    target = args.directory.resolve()
+def outside_git(directory):
+    target = directory.resolve()
     if any((folder / ".git").exists() for folder in (target, *target.parents)):
-        raise DatasetError(f"{args.directory} is in a git working tree. Pictures of sheep stay out of git")
+        raise DatasetError(f"{directory} is in a git working tree. Pictures of sheep stay out of git")
+    return target
+
+
+def run_draw(store, args):
+    target = outside_git(args.directory)
     target.mkdir(parents=True, exist_ok=True)
     files = read_revision(store, args.revision)
     for key, value in files.items():

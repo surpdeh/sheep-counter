@@ -12,6 +12,7 @@ bash scripts/cloud-setup.sh                               # install the Android 
 python3 scripts/check_media.py                            # no photos, video or weights in git
 python3 scripts/test_check_media.py                       # tests for that check
 python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
+python3 scripts/review.py --help                          # check labels and hand out training files, see docs/dataset.md
 python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
 .claude/skills/verify-sheep-counter/drive prove --all      # run the feature map and save proof
 .claude/skills/verify-sheep-counter/drive ci               # read the proof GitHub Actions made for HEAD
