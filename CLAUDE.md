@@ -13,12 +13,15 @@ python3 scripts/check_media.py                            # no photos, video or 
 python3 scripts/test_check_media.py                       # tests for that check
 python3 scripts/dataset.py --help                         # private photo and video store, see docs/dataset.md
 python3 scripts/update-pstack.py [commit]                 # recopy pstack into .claude/
+.claude/skills/verify-sheep-counter/drive prove --all      # run the feature map and save proof
+.claude/skills/verify-sheep-counter/drive ci               # read the proof GitHub Actions made for HEAD
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
 bash scripts/live-emulator.sh check                       # private emulator on Roger's machine, see docs/live-emulator.md
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app
+python3 scripts/camera_flow.py                            # camera states; clears the app's data, needs an emulator
 ```
 
 ## Architecture
@@ -60,6 +63,7 @@ Say which licence a new dependency has in the PR.
 
 - A thread that works on an issue follows `/poteto-mode`, even when the command is missing from its first message or arrives as plain text. Read `.claude/skills/poteto-mode/SKILL.md`, pick the playbook, and open its steps as a task list before any other work.
 - One issue, one branch, one PR that closes it. Roger reviews and merges.
+- A PR that adds or changes a user feature updates its file in `.claude/skills/verify-sheep-counter/features/`. GitHub Actions runs those files.
 - The PR's **Verification** section carries the evidence. Anything not checked is marked **inconclusive**.
 - Verification levels:
   1. Claude's cloud machine: counting rules, replayed clips and screen layouts. No usable emulator.

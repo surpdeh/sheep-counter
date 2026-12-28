@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sheep counter</string>
-    <string name="placeholder">Sheep counter</string>
 
     <string name="save_tally">Save tally</string>
     <string name="tallies">Tallies</string>

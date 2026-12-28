@@ -29,6 +29,7 @@ jobs:
         run: |
           python3 scripts/test_check_media.py -v
           python3 scripts/test_pr_report.py -v
+          python3 .claude/skills/verify-sheep-counter/test_drive.py -v
 
       - name: Media check
         env:
@@ -68,17 +69,20 @@ jobs:
           unset ANDROID_HOME ANDROID_SDK_ROOT
           bash scripts/check-release.sh
 
-      - name: Count the synthetic clips
+      - name: Prove the features that need no emulator
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
-          bash scripts/replay.sh generate build/clips
-          bash scripts/replay.sh run build/clips/*.mp4 build/clips/*.json | tee build/clips/report.json
+          .claude/skills/verify-sheep-counter/drive prove --level 1 --all
 
-      - name: Upload the synthetic clips and their counts
+      - name: Upload the level 1 proof
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synthetic-clips
-          path: build/clips
+          name: verification-level-1
+          path: build/evidence/verify
+          if-no-files-found: ignore
           overwrite: true
           retention-days: 30
 
@@ -116,13 +120,15 @@ jobs:
 
   emulator:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       API_LEVEL: 34
-      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
     outputs:
       screenshot-url: ${{ steps.screenshot.outputs.artifact-url }}
       recording-url: ${{ steps.recording.outputs.artifact-url }}
       replay-url: ${{ steps.replay.outputs.artifact-url }}
+      camera-url: ${{ steps.camera.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,7 +154,7 @@ jobs:
             /usr/local/lib/android/sdk/system-images/android-34
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}-pixel_6-1
+          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-1
 
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
@@ -163,6 +169,8 @@ jobs:
           script: echo "Snapshot created"
 
       - name: Test and launch on the emulator
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.API_LEVEL }}
@@ -199,7 +207,28 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: build/evidence/replay.mp4
+          path: build/evidence/verify/replay-a-clip/level-2/replay.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload the level 2 proof
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-level-2
+          path: build/evidence/verify
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload the camera recording
+        id: camera
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/verify/camera/level-2/camera-flow.mp4
           archive: false
           if-no-files-found: ignore
           overwrite: true
@@ -232,7 +261,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{build-reports,emulator-results}"
+          pattern: "{build-reports,emulator-results,verification-level-1,verification-level-2}"
           path: results
 
       - name: Write the report
@@ -245,6 +274,7 @@ jobs:
           SCREENSHOT_URL: ${{ needs.emulator.outputs.screenshot-url }}
           RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
           REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
+          CAMERA_URL: ${{ needs.emulator.outputs.camera-url }}
         run: |
           mkdir -p results
           python3 scripts/pr_report.py results > report.md

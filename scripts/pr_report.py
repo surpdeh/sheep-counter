@@ -3,11 +3,13 @@
 
   pr_report.py RESULTS_DIR
 
-RESULTS_DIR holds JUnit XML files at any depth. Everything else comes from the
+RESULTS_DIR holds JUnit XML files and the result.json files of the feature map
+(.claude/skills/verify-sheep-counter) at any depth. Everything else comes from the
 environment: BUILD_RESULT, EMULATOR_RESULT, COMMIT, RUN_URL, APK_URL,
-SCREENSHOT_URL, RECORDING_URL and REPLAY_URL.
+SCREENSHOT_URL, RECORDING_URL, REPLAY_URL and CAMERA_URL.
 """
 
+import json
 import os
 import pathlib
 import sys
@@ -36,6 +38,19 @@ def read_tests(results_dir):
     return run, sorted(failed)
 
 
+def describe(proof):
+    gaps = len(proof["known_gaps"])
+    return proof["status"] + (f", {gaps} known gap{'s' if gaps > 1 else ''}" if gaps else "")
+
+
+def read_proofs(results_dir):
+    features = {}
+    for file in pathlib.Path(results_dir).rglob("result.json"):
+        proof = json.loads(file.read_text())
+        features.setdefault(proof["feature"], {})[proof["level"]] = describe(proof)
+    return sorted(features.items())
+
+
 def code(text):
     return "`" + " ".join(text.replace("`", "'").split()) + "`"
 
@@ -57,10 +72,15 @@ def report(results_dir, env):
             lines.append(f"- and {len(failed) - MAX_FAILURES} more")
     elif not passed:
         lines.append("No test failed, so look at the run log for a build, lint or launch error.")
+    proofs = read_proofs(results_dir)
+    if proofs:
+        lines += ["", "| Feature | On a computer | On the emulator |", "| --- | --- | --- |"]
+        lines += [f"| {code(name)} | {levels.get(1, '')} | {levels.get(2, '')} |" for name, levels in proofs]
     links = [
         (env.get("SCREENSHOT_URL"), "Screenshot"),
         (env.get("RECORDING_URL"), "Launch recording"),
         (env.get("REPLAY_URL"), "Replay recording"),
+        (env.get("CAMERA_URL"), "Camera recording"),
         (env.get("APK_URL"), "Debug APK"),
         (env.get("RUN_URL"), "Run log and reports"),
     ]
