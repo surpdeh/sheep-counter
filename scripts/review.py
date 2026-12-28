@@ -51,8 +51,9 @@ TEST_PERCENT = 20
 AREA_SCALE = 1.5
 AREA_OVERLAP = 0.3
 AREA_TRIES = 300
-CROP_LEAST = 240
-CROP_LONGEST = 1000
+CROP_MARGIN = 2
+CROP_LEAST = 360
+CROP_LONGEST = 1400
 
 
 class Frame(typing.NamedTuple):
@@ -184,8 +185,9 @@ def longer_side(box):
 
 def make_sample(group, kind, frame, entry, difficulty):
     box, width, height = entry["box"], frame.labels["width"], frame.labels["height"]
-    left, right = crop_side(box[0], box[2], longer_side(box), width)
-    top, bottom = crop_side(box[1], box[3], longer_side(box), height)
+    margin = CROP_MARGIN * longer_side(box)
+    left, right = crop_side(box[0], box[2], margin, width)
+    top, bottom = crop_side(box[1], box[3], margin, height)
     crop = [left, top, right, bottom]
     touching = [b for b in frame.labels["boxes"] if b is not entry and b["label"] != "ground" and shared(b["box"], crop)]
     return {
@@ -409,11 +411,13 @@ def correct_boxes(boxes, decided, reviewer):
         elif fixed:
             if sample["kind"] == "object" and iou(fixed["box"], sample["box"]) >= MATCH_IOU:
                 changed[index] = None
-            same_missed_sheep = any(iou(fixed["box"], other["box"]) >= MATCH_IOU for other in added)
-            if not same_missed_sheep:
-                added.append(fixed)
+            added.append(fixed)
+    redrawn, missed = [b for b in changed.values() if b], []
+    for box in added:
+        if all(iou(box["box"], other["box"]) < MATCH_IOU for other in redrawn + missed):
+            missed.append(box)
     kept = [changed.get(i, b) for i, b in enumerate(boxes)]
-    return [b for b in kept if b] + added
+    return [b for b in kept if b] + missed
 
 
 def now():

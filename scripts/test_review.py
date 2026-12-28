@@ -193,7 +193,10 @@ class ReviewTest(unittest.TestCase):
             box, crop = sample["box"], sample["crop"]
             self.assertTrue(crop[0] <= box[0] and crop[1] <= box[1] and crop[2] >= box[2] and crop[3] >= box[3])
             self.assertTrue(0 <= crop[0] and 0 <= crop[1] and crop[2] <= 2000 and crop[3] <= 1600)
-            self.assertGreaterEqual(min(crop[2] - crop[0], crop[3] - crop[1]), 240)
+            self.assertGreaterEqual(min(crop[2] - crop[0], crop[3] - crop[1]), 360)
+            room = 2 * max(box[2] - box[0], box[3] - box[1])
+            self.assertTrue(crop[0] <= max(0, box[0] - room) and crop[2] >= min(2000, box[2] + room))
+            self.assertTrue(crop[1] <= max(0, box[1] - room) and crop[3] >= min(1600, box[3] + room))
             self.assertTrue(all(isinstance(side, int) and shared(o["box"], crop) for side in crop for o in sample["others"]))
             self.assertNotIn({"label": sample["label"], "box": box}, sample["others"])
         self.assertTrue(any(s["others"] for s in self.batch()["samples"]))
@@ -256,7 +259,7 @@ class ReviewTest(unittest.TestCase):
         for sample in self.batch()["samples"]:
             with Image.open(self.dir / "page/crops" / f"{sample['id']}.jpg") as crop:
                 left, top, right, bottom = sample["crop"]
-                self.assertLessEqual(max(crop.size), 1000)
+                self.assertLessEqual(max(crop.size), 1400)
                 self.assertAlmostEqual(crop.width / crop.height, (right - left) / (bottom - top), delta=0.01)
         self.assertIn("not empty", self.refused("page", "r1", self.dir / "page"))
 
@@ -397,6 +400,7 @@ class ReviewTest(unittest.TestCase):
         areas = [s for s in samples if s["kind"] == "area"]
         area, unseen = areas[:2]
         same_place = next(s for s in areas[2:] if s["frame"] == area["frame"])
+        beside_lamb = next(s for s in areas[2:] if s["frame"] == lamb["frame"] and s is not same_place)
         x1, y1, x2, y2 = dog["box"]
         fixes = [
             (lamb, [1, 1, 41, 41]),
@@ -405,6 +409,7 @@ class ReviewTest(unittest.TestCase):
             (hay, [1700, 1500, 1750, 1540]),
             (area, [1800, 1500, 1850, 1540]),
             (same_place, [1801, 1500, 1851, 1540]),
+            (beside_lamb, [2, 1, 42, 41]),
         ]
         changes = {s["id"]: box for s, box in fixes} | {removed["id"]: "wrong", unseen["id"]: "wrong"}
         self.record("r1", decide(self.batch(), changes))
