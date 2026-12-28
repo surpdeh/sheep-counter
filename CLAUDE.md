@@ -40,6 +40,8 @@ python3 scripts/camera_flow.py                            # camera states; clear
 | `feedback` | Sending feedback | Yes |
 | `app` | Screens (Jetpack Compose) and wiring | Yes |
 
+`backend/feedback` is the feedback service, a Cloudflare Worker in TypeScript. Its [README](backend/feedback/README.md) has its commands, API and setup.
+
 - Counting code is pure Kotlin with no `android.*` imports, so it is tested without a phone.
 - Hardware sits behind `FrameSource`, `Detector` and `Clock` in `counting`.
 - Frame timestamps (`FrameTime`) are the time base, never the wall clock. `Clock` only dates saved records.

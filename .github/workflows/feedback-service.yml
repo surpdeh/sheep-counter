@@ -1,0 +1,33 @@
+name: feedback-service
+
+on:
+  pull_request:
+    paths: ['backend/feedback/**', '.github/workflows/feedback-service.yml']
+  push:
+    branches: [main]
+    paths: ['backend/feedback/**', '.github/workflows/feedback-service.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend/feedback
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/feedback/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Send a report through wrangler dev
+        run: |
+          printf '\0\0\0\030ftypmp42' > "$RUNNER_TEMP/generated.mp4"
+          node scripts/smoke-local.mjs "$RUNNER_TEMP/generated.mp4"
