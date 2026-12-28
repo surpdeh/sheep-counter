@@ -13,6 +13,7 @@ import android.view.View
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -36,6 +37,9 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 enum class CameraHealth { Working, Unavailable }
@@ -46,8 +50,8 @@ class CameraFrame(time: FrameTime, bitmap: Bitmap, internal val sensorToFrame: M
 /**
  * The back camera, its frames, and the view that shows its picture. Use it on the main thread only.
  *
- * `onFrame` runs on [frameExecutor], which must run one task at a time. While `onFrame` is busy the camera
- * drops frames, so the next frame it gets is always the newest.
+ * `onFrame` runs on [frameExecutor], which must run one task at a time. While `onFrame` is busy one more frame is made
+ * ready for it, and the camera drops the rest, so frames never queue up.
  */
 class LiveCamera(private val context: Context, private val frameExecutor: Executor) : FrameSource<CameraFrame> {
     private val preview = Preview.Builder().setResolutionSelector(fullPicture()).build()
@@ -59,6 +63,10 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
         .build()
     private val displays = context.getSystemService(DisplayManager::class.java)
     private var shownIn: PreviewView? = null
+
+    /** Makes frames ready, so that `onFrame` does not have to wait for that. Its thread ends when it has no work. */
+    private val copier = ThreadPoolExecutor(1, 1, 1, TimeUnit.SECONDS, LinkedBlockingQueue()).apply { allowCoreThreadTimeOut(true) }
+    private var delivery: Delivery<CameraFrame>? = null
 
     /** Held while bound, so that a cancelled run cannot unbind the camera after the next run has bound it. */
     private val binding = Mutex()
@@ -89,24 +97,27 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
     }
 
     override fun start(onFrame: (CameraFrame) -> Unit) {
-        var last: FrameTime? = null
-        analysis.setAnalyzer(frameExecutor) { image ->
-            val frame = image.use {
-                // CameraX can turn the picture itself, but then CameraX 1.7.0 combines sensorToBufferTransformMatrix
-                // in the wrong order, and it only fits a sensor of the same size as the frame.
-                val info = it.imageInfo
-                val turn = turnUpright(Size(it.width, it.height), info.rotationDegrees)
-                val sensorToFrame = Matrix(info.sensorToBufferTransformMatrix).apply { postConcat(turn) }
-                CameraFrame(FrameTime(info.timestamp), it.toBitmap().turned(info.rotationDegrees), sensorToFrame)
-            }
-            if (last.let { it == null || frame.time > it }) {
-                last = frame.time
-                onFrame(frame)
-            }
+        stop()
+        val delivery = Delivery(frameExecutor, onFrame).also { delivery = it }
+        analysis.setAnalyzer(copier) { image ->
+            // The camera picks the next frame when this one closes, so close it only once onFrame can take it.
+            image.use { delivery.give(it.toFrame()) }
         }
     }
 
-    override fun stop() = analysis.clearAnalyzer()
+    override fun stop() {
+        analysis.clearAnalyzer()
+        delivery?.stop()
+        delivery = null
+    }
+
+    private fun ImageProxy.toFrame(): CameraFrame {
+        // CameraX can turn the picture itself, but then CameraX 1.7.0 combines sensorToBufferTransformMatrix
+        // in the wrong order, and it only fits a sensor of the same size as the frame.
+        val turn = turnUpright(Size(width, height), imageInfo.rotationDegrees)
+        val sensorToFrame = Matrix(imageInfo.sensorToBufferTransformMatrix).apply { postConcat(turn) }
+        return CameraFrame(FrameTime(imageInfo.timestamp), toBitmap().turned(imageInfo.rotationDegrees), sensorToFrame)
+    }
 
     /**
      * Moves [box] from fractions of [frame] to fractions of the view that shows the picture.

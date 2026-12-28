@@ -45,7 +45,7 @@ private sealed interface Step {
 class BenchmarkActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var camera: LiveCamera
-    private var step by mutableStateOf<Step>(Step.Ready("Takes about 13 minutes. Keep this app open, and the phone unplugged and still."))
+    private var step by mutableStateOf<Step>(Step.Ready("Takes about 25 minutes. Keep this app open, and the phone unplugged and still."))
     private var marks by mutableStateOf(emptyList<ObjectMark>())
     private var hasCamera by mutableStateOf(true)
     private var benchmark: Benchmark? = null

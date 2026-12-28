@@ -36,10 +36,26 @@ Each pull request has a **Benchmark APK** link. It installs beside the app as "S
 
 1. Unplug the phone, and close other apps.
 2. Open Sheep benchmark, allow the camera, and stand the phone up with a view of some objects.
-3. Tap **Start**. Leave it alone for about 13 minutes.
+3. Tap **Start**. Leave it alone for about 25 minutes.
 4. Tap **Share the result**.
 
-It compares each model with the desktop, runs each for 30 seconds on the GPU and on the CPU, and then runs one for
-10 minutes. The long run uses the first that reaches 15 frames a second, in the order YOLO26s on the GPU, YOLO26n on
-the GPU, YOLO26s on the CPU, YOLO26n on the CPU. If none does, it uses the fastest.
+It compares each model with the desktop, then runs each for 10 minutes on the GPU, or on the CPU if the GPU cannot run
+it. Before each run it waits up to 5 minutes for the phone to cool.
 In the result, `heat` is Android's thermal status, where 0 is none and 3 is severe.
+
+## Results on the Galaxy S22 Ultra
+
+28 December 2026, unplugged, commit `32b3367`. Both models matched the desktop and ran wholly on the GPU. Input 640 by
+640, 8-bit weights, 16-bit floats.
+
+| Run | Frames a second | Median detection | Heat |
+| --- | --- | --- | --- |
+| YOLO26s, GPU, 30 seconds | 18.5 | 32.5 ms | 0 to 1 |
+| YOLO26n, GPU, 30 seconds | 26.8 | 19.5 ms | 1 |
+| YOLO26s, CPU, 30 seconds | 7.1 | 131.4 ms | 1 to 2 |
+| YOLO26n, CPU, 30 seconds | 11.3 | 72.7 ms | 2 |
+| YOLO26s, GPU, 10 minutes | 11.3 | 65.0 ms | 2 to 3 |
+
+- The 10-minute run began on a hot phone and stayed between 11 and 11.5 frames a second. It misses the target of 15.
+- The 30-second GPU runs read low, because each counts about 3 seconds in which the model was still loading.
+- YOLO26n has no 10-minute result.

@@ -10,7 +10,6 @@ import io.github.surpdeh.sheepcounter.capture.CameraFrame
 import io.github.surpdeh.sheepcounter.counting.Detection
 import io.github.surpdeh.sheepcounter.counting.FrameTime
 import io.github.surpdeh.sheepcounter.detect.DetectionTime
-import io.github.surpdeh.sheepcounter.detect.Processor
 import io.github.surpdeh.sheepcounter.detect.YoloDetector
 import io.github.surpdeh.sheepcounter.detect.YoloModel
 import io.github.surpdeh.sheepcounter.testing.Agreement
@@ -18,14 +17,9 @@ import io.github.surpdeh.sheepcounter.testing.DesktopReference
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A model on a processor. */
-data class Setup(val model: YoloModel, val processor: Processor) {
-    override fun toString() = "${model.name} on the $processor"
-}
-
 /**
- * Tries each [Setup] on live camera frames, then runs one of them for ten buckets. The long run uses the first setup
- * that reaches [TARGET_RATE], or the fastest when none does.
+ * Runs each model on live camera frames for ten minutes, on the GPU or else the CPU. It lets the phone cool down before
+ * each run, so that both start alike.
  *
  * Call it on one thread. It moves on as frames arrive, so it needs a running camera.
  */
@@ -35,8 +29,8 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val battery = context.getSystemService(BatteryManager::class.java)
-    private val waiting = ArrayDeque(SETUPS)
-    private val rates = mutableMapOf<Setup, Float>()
+    private val waiting = ArrayDeque(YoloModel.entries)
+    private var coolingSince: FrameTime? = null
     private val runs = JSONArray()
     private val picture = DesktopReference.picture().let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
@@ -48,14 +42,19 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         if (isDone) return emptyList()
         val current = run
         if (current == null) {
-            // The model takes a while to load, so this frame is too old to time.
-            run = next()
+            if (waiting.isEmpty()) {
+                isDone = true
+                onDone(result())
+            } else if (isCool(frame.time)) {
+                coolingSince = null
+                run = open(waiting.removeFirst())
+            }
             return emptyList()
         }
         val detections = try {
             current.add(frame)
         } catch (e: Exception) {
-            fail(current.setup, current.seconds, e)
+            fail(current.model, e)
             current.close()
             run = null
             return emptyList()
@@ -67,42 +66,38 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         return detections
     }
 
-    /** Opens the next setup that works, or returns null after the last one. */
-    private fun next(): Run? {
-        while (waiting.isNotEmpty()) {
-            val setup = waiting.removeFirst()
-            open(setup, SHORT_SECONDS)?.let { return it }
-        }
-        val chosen = SETUPS.firstOrNull { (rates[it] ?: 0f) >= TARGET_RATE } ?: rates.maxByOrNull { it.value }?.key
-        val hasLongRun = (0 until runs.length()).any { runs.getJSONObject(it).optInt("seconds") == LONG_SECONDS }
-        if (chosen != null && !hasLongRun) open(chosen, LONG_SECONDS)?.let { return it }
-        isDone = true
-        onDone(result())
-        return null
+    /** Waits for the phone to cool, but not for ever, because a warm place can keep it hot. */
+    private fun isCool(now: FrameTime): Boolean {
+        val since = coolingSince ?: now.also { coolingSince = it }
+        val secondsLeft = COOLING_SECONDS - (now.nanos - since.nanos) / 1_000_000_000
+        if (power.currentThermalStatus == PowerManager.THERMAL_STATUS_NONE || secondsLeft <= 0) return true
+        onProgress("Letting the phone cool: at most $secondsLeft s left")
+        // Most of the camera's frames are not needed here, and copying them makes heat.
+        Thread.sleep(1_000)
+        return false
     }
 
-    private fun open(setup: Setup, seconds: Int): Run? = try {
-        onProgress("Loading $setup")
-        val detector = YoloDetector.open(context, setup.model, setup.processor)
+    private fun open(model: YoloModel): Run? = try {
+        onProgress("Loading $model")
+        val detector = YoloDetector.open(context, model)
         try {
-            Run(setup, seconds, detector)
+            Run(model, detector)
         } catch (e: Exception) {
             detector.close()
             throw e
         }
     } catch (e: Exception) {
-        fail(setup, seconds, e)
+        fail(model, e)
         null
     }
 
-    private fun fail(setup: Setup, seconds: Int, failure: Exception) {
-        runs.put(JSONObject().put("setup", setup.toString()).put("seconds", seconds).put("error", failure.toString()))
+    private fun fail(model: YoloModel, failure: Exception) {
+        runs.put(JSONObject().put("setup", model.toString()).put("error", failure.toString()))
     }
 
     private fun finish(run: Run) {
         run.close()
         runs.put(run.result())
-        rates[run.setup] = run.rate()
     }
 
     private fun result() = JSONObject()
@@ -119,9 +114,12 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         run = null
     }
 
-    private inner class Run(val setup: Setup, val seconds: Int, private val detector: YoloDetector) : AutoCloseable {
+    private inner class Run(val model: YoloModel, private val detector: YoloDetector) : AutoCloseable {
         private val agreement: Agreement
+        private val setup = "${model.name} on the ${detector.processor}"
+        private val startHeat = power.currentThermalStatus
         private val samples = mutableListOf<Sample>()
+        private var early = EARLY_FRAMES
         private val buckets = JSONArray()
         private var frameSize = ""
         private val isWhollyOnGpu = detector.isWhollyOnGpu
@@ -129,7 +127,7 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         init {
             detector.detect(BitmapFrame(FrameTime(0), picture))
             agreement = Agreement(
-                DesktopReference.detections(setup.model.name.lowercase()),
+                DesktopReference.detections(model.name.lowercase()),
                 detector.detect(BitmapFrame(FrameTime(0), picture)),
             )
         }
@@ -139,11 +137,15 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
 
         private fun age(time: FrameTime) = (time.nanos - (first ?: time).nanos) / 1e9f
 
-        val isOver get() = samples.isNotEmpty() && age(samples.last().time) >= seconds
+        val isOver get() = samples.isNotEmpty() && age(samples.last().time) >= RUN_SECONDS
 
         fun add(frame: CameraFrame): List<Detection> {
-            val start = first ?: frame.time.also { first = it }
             val detections = detector.detect(frame)
+            if (early > 0) {
+                early--
+                return detections
+            }
+            val start = first ?: frame.time.also { first = it }
             samples += Sample(frame.time, detector.time)
             frameSize = "${frame.width}x${frame.height}"
             if (age(frame.time) - age(samples[bucketStart].time) >= BUCKET_SECONDS || isOver) {
@@ -154,16 +156,14 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
                         .put("heatForecast", if (Build.VERSION.SDK_INT >= 30) power.getThermalHeadroom(10).toString() else null),
                 )
                 bucketStart = samples.lastIndex
-                onProgress("$setup: ${(seconds - age(frame.time)).toInt().coerceAtLeast(0)} s left")
+                onProgress("$setup: ${(RUN_SECONDS - age(frame.time)).toInt().coerceAtLeast(0)} s left")
             }
             return detections
         }
 
-        fun rate() = summary(samples).getDouble("framesPerSecond").toFloat()
-
         fun result(): JSONObject = summary(samples)
-            .put("setup", setup.toString())
-            .put("seconds", seconds)
+            .put("setup", setup)
+            .put("startHeat", startHeat)
             .put("frameSize", frameSize)
             .put("isWhollyOnGpu", isWhollyOnGpu)
             .put("matchesDesktop", agreement.isWithinTolerance)
@@ -189,13 +189,12 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         override fun close() = detector.close()
     }
 
-    companion object {
-        const val TARGET_RATE = 15f
-        private const val SHORT_SECONDS = 30
-        private const val LONG_SECONDS = 600
-        private const val BUCKET_SECONDS = 10f
+    private companion object {
+        const val RUN_SECONDS = 600
+        const val COOLING_SECONDS = 300
+        const val BUCKET_SECONDS = 10f
 
-        /** In order of preference. */
-        private val SETUPS = Processor.entries.flatMap { processor -> YoloModel.entries.map { Setup(it, processor) } }
+        /** The camera took the first frames while the model was loading, so they are too old to time. */
+        const val EARLY_FRAMES = 3
     }
 }

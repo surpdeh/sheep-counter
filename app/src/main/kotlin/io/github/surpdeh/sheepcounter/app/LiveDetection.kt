@@ -33,15 +33,14 @@ class LiveDetection(application: Application) : AndroidViewModel(application) {
 
     private val rate = FrameRate()
 
-    val camera = LiveCamera(application, worker).also { camera ->
-        camera.start { frame ->
-            // CameraX hides an Exception that a frame causes, and carries on.
-            try {
-                newest.value = detect(frame)
-            } catch (e: Exception) {
-                newest.value = null
-                recover(e)
-            }
+    val camera = LiveCamera(application, worker).also { it.start(::onFrame) }
+
+    private fun onFrame(frame: CameraFrame) {
+        try {
+            newest.value = detect(frame)
+        } catch (e: Exception) {
+            newest.value = null
+            recover(e)
         }
     }
 
@@ -66,8 +65,11 @@ class LiveDetection(application: Application) : AndroidViewModel(application) {
         detector = YoloDetector.open(getApplication(), YoloModel.YOLO26S, Processor.CPU)
     }
 
-    /** Forgets the last frame, and the one in progress, so that old boxes do not lie over a new picture. */
-    fun clear() = worker.execute { newest.value = null }
+    /** Forgets the last frame, the one in progress and the one after, so that old boxes do not lie over a new picture. */
+    fun clear() {
+        camera.start(::onFrame)
+        worker.execute { newest.value = null }
+    }
 
     override fun onCleared() {
         camera.stop()
