@@ -17,7 +17,11 @@
 `detect/build.gradle.kts`. To change a model, change the address and the hash there.
 
 An object gets one box, even when the model gives it two labels, because each box may be counted.
-Boxes below 25% confidence are left out. Of two boxes that overlap by more than half, the surer one stays.
+Boxes below 10% confidence are left out. Of two boxes that overlap by more than half, the surer one stays.
+
+The tracker takes the boxes, and the app draws its tracks. A box from 25% confidence can start a track. A fainter one can
+only continue a track that was seen in the last frame, so faint boxes never show as new objects. `TrackerConfig` in
+`counting` holds both numbers.
 
 ## GPU, CPU and NPU
 
@@ -39,9 +43,14 @@ Each pull request has a **Benchmark APK** link. It installs beside the app as "S
 3. Tap **Start**. Leave it alone for 10 to 15 minutes.
 4. Tap **Share the result**.
 
-It waits up to 5 minutes for the phone to cool, compares the model with the desktop, then runs it for 10 minutes on the
+It first times the tracker on a made-up mob, with about 110 objects in each frame. The result is `tracker`, where
+`medianMs` and `slowest5PercentMs` should be under 5.
+
+It then waits up to 5 minutes for the phone to cool, compares the model with the desktop, then runs it for 10 minutes on the
 GPU, or on the CPU if the GPU cannot run it.
 In the result, `heat` is Android's thermal status, where 0 is none and 3 is severe.
+
+No phone has timed the tracker yet.
 
 ## Results on the Galaxy S22 Ultra
 

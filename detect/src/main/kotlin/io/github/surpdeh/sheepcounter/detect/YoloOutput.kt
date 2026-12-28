@@ -1,17 +1,20 @@
 package io.github.surpdeh.sheepcounter.detect
 
 import io.github.surpdeh.sheepcounter.counting.Detection
+import io.github.surpdeh.sheepcounter.counting.TrackerConfig
 
 /**
  * Reads the output of a YOLO model: a row of box centres x, then rows of centre y, width, height and one
  * score for each label. Each column is one candidate box. Sizes are fractions of the model's input.
  *
  * An object gets one box, even when the model gives it two labels, because each box may be counted.
+ *
+ * Faint boxes are kept for the tracker, which knows if an animal was there a moment ago. Do not draw or count them.
  */
 internal class YoloOutput(
     private val labels: List<String>,
     private val inputSize: Int,
-    private val minConfidence: Float = 0.25f,
+    private val minConfidence: Float = TrackerConfig().weakConfidence,
     private val maxOverlap: Float = 0.5f,
 ) {
     private class Candidate(val label: Int, val confidence: Float, val left: Float, val top: Float, val right: Float, val bottom: Float) {

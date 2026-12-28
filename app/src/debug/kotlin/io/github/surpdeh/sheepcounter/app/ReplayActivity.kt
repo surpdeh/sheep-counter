@@ -28,10 +28,11 @@ import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
 import io.github.surpdeh.sheepcounter.capture.BitmapFrame
 import io.github.surpdeh.sheepcounter.capture.VideoFileFrameSource
 import io.github.surpdeh.sheepcounter.counting.Pace
+import io.github.surpdeh.sheepcounter.counting.Tracker
 import io.github.surpdeh.sheepcounter.detect.YoloDetector
 
 /**
- * Shows a video file in place of the camera, with a box around each object. Only debug builds have it.
+ * Shows a video file in place of the camera, with a numbered box around each object. Only debug builds have it.
  *
  * Start it with `scripts/replay-on-device.sh`. Intent extras: `clip` is a file name in the
  * app's private files folder, and `fast` turns off real-time pacing.
@@ -60,13 +61,18 @@ class ReplayActivity : ComponentActivity() {
         val pace = if (intent.getBooleanExtra("fast", false)) Pace.AS_FAST_AS_POSSIBLE else Pace.REAL_TIME
         var frames = 0
         val labels = sortedSetOf<String>()
+        var tracks = 0
+        val tracker = Tracker()
         source = VideoFileFrameSource(filesDir.resolve(name), pace) { error ->
-            report(if (error == null) "Replay of $name finished: $frames frames, found ${labels.joinToString().ifEmpty { "nothing" }}" else "Replay of $name failed: $error")
+            val found = labels.joinToString().ifEmpty { "nothing" }
+            report(if (error == null) "Replay of $name finished: $frames frames, found $found, $tracks tracks" else "Replay of $name failed: $error")
         }.also { source ->
             source.start {
                 val open = detector ?: YoloDetector.open(this).also { opened -> detector = opened }
-                objects = open.detect(it).map { found -> ObjectMark(found.box, found.label, isCounted = false) }
-                objects.mapTo(labels) { mark -> mark.label }
+                val seen = tracker.update(it.time, open.detect(it)).filterNot { track -> track.isHidden }
+                objects = seen.mapNotNull { track -> track.seenBox?.let { box -> track.mark(box, isNumbered = true) } }
+                seen.mapTo(labels) { track -> track.label }
+                tracks = maxOf(tracks, seen.maxOfOrNull { track -> track.id } ?: 0)
                 frames++
                 frame = it
                 status = "$name  frame $frames  %.2f s".format(it.time.nanos / 1e9)

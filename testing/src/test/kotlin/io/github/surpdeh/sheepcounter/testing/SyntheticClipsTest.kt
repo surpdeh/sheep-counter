@@ -54,6 +54,24 @@ class SyntheticClipsTest {
     }
 
     @Test
+    fun crossingPathsCoverEachOtherAndSwapPlaces() {
+        val (large, small) = SyntheticClips.crossingPaths.frameTimes.map { SyntheticClips.crossingPaths.animalsAt(it) }
+            .filter { it.size == 2 }.let { both -> both.map { it.getValue(0) } to both.map { it.getValue(1) } }
+        assertTrue(large.first().top < small.first().top && large.last().bottom > small.last().bottom)
+        assertTrue(large.zip(small).any { (a, b) -> a.left < b.left && b.right < a.right && a.top < b.top && b.bottom < a.bottom })
+    }
+
+    @Test
+    fun everyAnimalOfTheLongGapIsUndetectedForASecond() {
+        val clip = SyntheticClips.hiddenForASecond
+        for (animal in clip.boxes.indices) {
+            val seen = clip.frameTimes.filter { animal in clip.animalsAt(it) }
+            val longest = seen.zipWithNext { a, b -> b.nanos - a.nanos }.max()
+            assertTrue("$longest", longest in 1_000_000_000L..1_200_000_000L)
+        }
+    }
+
+    @Test
     fun droppedFramesLeaveGapsInTheTimestamps() {
         val times = SyntheticClips.droppedFrames.frameTimes
         assertEquals(113, times.size)

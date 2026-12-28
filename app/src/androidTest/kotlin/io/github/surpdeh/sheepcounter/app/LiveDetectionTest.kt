@@ -89,11 +89,11 @@ class LiveDetectionTest {
                 // CameraX returns an empty picture when it cannot copy the screen in time.
                 val screen = activity.window.decorView.findPreview()?.bitmap?.takeUnless { it.isEmpty() }
                 val latest = detection.latest.value
-                if (screen != null && latest != null && latest.detections.isNotEmpty()) {
+                if (screen != null && latest != null && latest.tracks.isNotEmpty()) {
                     val points = Grid.mapNotNull { point ->
                         detection.camera.boxInView(latest.frame, point)?.let { point to it }
                     }
-                    capture = Capture(screen, latest.frame.bitmap, points, latest.detections.map { it.label })
+                    capture = Capture(screen, latest.frame.bitmap, points, latest.tracks.map { it.label })
                 }
             }
             capture?.let { return it }

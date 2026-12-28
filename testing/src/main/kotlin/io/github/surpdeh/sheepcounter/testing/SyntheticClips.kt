@@ -93,6 +93,30 @@ object SyntheticClips {
         droppedFrames = setOf(7, 8, 9, 23, 40, 41, 66, 90, 91, 92, 93, 110),
     )
 
+    /** A small animal walks in front of a large one as their paths cross. */
+    val crossingPaths = SyntheticClip(
+        "crossing-paths",
+        expectedTally = 2,
+        seconds = 4.0,
+        boxes = listOf(
+            box(Waypoint(0.0, -0.1, 0.35), Waypoint(3.5, 1.1, 0.65), width = 0.18, height = 0.36),
+            box(Waypoint(0.0, -0.1, 0.65), Waypoint(3.5, 1.1, 0.35), width = 0.12, height = 0.24),
+        ),
+    )
+
+    /** Each animal is wholly hidden for a second. Two go one way, one behind the other, and one comes back. */
+    val hiddenForASecond = SyntheticClip(
+        "hidden-for-a-second",
+        expectedTally = 1,
+        seconds = 8.0,
+        boxes = listOf(
+            box(Waypoint(0.0, -0.1, 0.3), Waypoint(6.0, 1.1, 0.3)),
+            box(Waypoint(1.25, -0.1, 0.3), Waypoint(7.25, 1.1, 0.3)),
+            box(Waypoint(0.5, 1.1, 0.7), Waypoint(6.5, -0.1, 0.7)),
+        ),
+        post = Post(left = 0.35f, right = 0.65f),
+    )
+
     val all = listOf(
         crossing,
         twoWay,
@@ -102,5 +126,7 @@ object SyntheticClips {
         standingOnLine,
         diagonal,
         droppedFrames,
+        crossingPaths,
+        hiddenForASecond,
     )
 }
