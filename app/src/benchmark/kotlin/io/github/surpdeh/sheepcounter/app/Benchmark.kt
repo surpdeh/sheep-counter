@@ -18,8 +18,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Runs each model on live camera frames for ten minutes, on the GPU or else the CPU. It lets the phone cool down before
- * each run, so that both start alike.
+ * Runs each [YoloModel] on live camera frames for ten minutes, on the GPU or else the CPU. It lets the phone cool down before
+ * each run, so that all start alike.
  *
  * Call it on one thread. It moves on as frames arrive, so it needs a running camera.
  */

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" width="480" height="190" role="img"><title>A lamb is a sheep with the lamb mark</title>
+<defs><g id="s"><g fill="#4a4038"><rect x="26" y="58" width="7" height="30"/><rect x="38" y="60" width="7" height="28"/><rect x="70" y="60" width="7" height="28"/><rect x="82" y="58" width="7" height="30"/></g><ellipse cx="56" cy="42" rx="46" ry="27" fill="#e9e2d3" stroke="#8c8270" stroke-width="2"/><ellipse cx="105" cy="27" rx="13" ry="17" fill="#cdbfa9" stroke="#8c8270" stroke-width="2"/><ellipse cx="93" cy="17" rx="8" ry="4" fill="#cdbfa9" stroke="#8c8270"/><circle cx="108" cy="22" r="2" fill="#222"/></g></defs>
+<rect width="480" height="190" fill="#b9c98f"/>
+<use href="#s" transform="translate(60 45) scale(1 1)"/>
+<rect x="60" y="53" width="120" height="81" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<text x="60" y="175" font-family="sans-serif" font-size="14" fill="#222">sheep</text>
+<use href="#s" transform="translate(240 89) scale(0.5 0.5)"/>
+<rect x="243" y="93" width="58" height="41" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<text x="235" y="175" font-family="sans-serif" font-size="14" fill="#222">sheep, lamb: true</text>
+</svg>

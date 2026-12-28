@@ -18,7 +18,6 @@ import io.github.surpdeh.sheepcounter.counting.Detector
 /** The stock models, which know the 80 COCO labels. `detect/build.gradle.kts` fetches them. */
 enum class YoloModel(internal val asset: String) {
     YOLO26S("yolo26s_w8a32.tflite"),
-    YOLO26N("yolo26n_w8a32.tflite"),
 }
 
 enum class Processor(internal val accelerator: Accelerator) {

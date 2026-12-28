@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" width="480" height="190" role="img"><title>A head or a clear part of the body is enough, legs alone are not</title>
+<defs><g id="s"><g fill="#4a4038"><rect x="26" y="58" width="7" height="30"/><rect x="38" y="60" width="7" height="28"/><rect x="70" y="60" width="7" height="28"/><rect x="82" y="58" width="7" height="30"/></g><ellipse cx="56" cy="42" rx="46" ry="27" fill="#e9e2d3" stroke="#8c8270" stroke-width="2"/><ellipse cx="105" cy="27" rx="13" ry="17" fill="#cdbfa9" stroke="#8c8270" stroke-width="2"/><ellipse cx="93" cy="17" rx="8" ry="4" fill="#cdbfa9" stroke="#8c8270"/><circle cx="108" cy="22" r="2" fill="#222"/></g></defs>
+<rect width="480" height="190" fill="#b9c98f"/>
+<use href="#s" transform="translate(40 40) scale(1 1)"/>
+<rect x="30" y="38" width="88" height="97" fill="#c9a227" stroke="#7d6413" stroke-width="2"/>
+<rect x="119" y="48" width="41" height="81" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<text x="20" y="175" font-family="sans-serif" font-size="14" fill="#222">Head and shoulder: sheep</text>
+<use href="#s" transform="translate(290 40) scale(1 1)"/>
+<rect x="270" y="40" width="160" height="66" fill="#5b7a99" stroke="#33485c" stroke-width="2"/><circle cx="280" cy="118" r="16" fill="#333"/><circle cx="420" cy="118" r="16" fill="#333"/>
+<rect x="313" y="107" width="70" height="23" fill="none" stroke="#b0109c" stroke-width="3"/>
+<text x="260" y="175" font-family="sans-serif" font-size="14" fill="#222">Legs only: unclear</text>
+</svg>

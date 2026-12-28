@@ -71,7 +71,6 @@ abstract class FetchModels : DefaultTask() {
 val fetchModels = tasks.register<FetchModels>("fetchModels") {
     baseUrl.set("https://github.com/ultralytics/yolo-flutter-app/releases/download/v0.7.0")
     sha256.put("yolo26s_w8a32.tflite", "ad2b2332f130c12470191835865d49b1a0d474570a964eef798bf7387e4ae510")
-    sha256.put("yolo26n_w8a32.tflite", "15c3726c854de95b3b676aa677f7f57727cb61221012aa741a9cc383c1665e50")
 }
 
 androidComponents {

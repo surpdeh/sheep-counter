@@ -1,0 +1,4 @@
+# Only `labels.py auto` uses these. None of them ship in the app.
+-r dataset-requirements.txt
+torch==2.16.0          # BSD-3-Clause, bundles parts under other permissive licences
+ultralytics==8.4.262   # AGPL-3.0

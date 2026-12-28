@@ -84,15 +84,16 @@ def screen_is_kept_on():
     return re.search(r"SCREEN_BRIGHT_WAKE_LOCK\s+'WindowManager", shell("dumpsys power")) is not None
 
 
+def close(command):
+    """Close the app with a command that also removes its task."""
+    shell(command)
+    # Android kills what is left of a removed task about a second later. That would kill an app launched before then.
+    time.sleep(3)
+
+
 def launch():
-    # Not -W, which can wait for ever when the permission dialog covers the app before it draws.
+    # Not -W: if the app dies while it starts, that can wait for hours.
     shell(f"am start -n {PACKAGE}/.app.MainActivity")
-
-
-def clear_data():
-    shell(f"pm clear {PACKAGE}")
-    # Android kills what is left of the closed app a second later, and takes a newly launched one with it.
-    time.sleep(2)
 
 
 def passed(text):
@@ -163,14 +164,14 @@ def keep_the_tally():
     check_live("9-restored", tally)
     passed("the tally survives Android closing the app in the background")
 
-    shell(f"am force-stop {PACKAGE}")
+    close(f"am force-stop {PACKAGE}")
     launch()
     check_live("10-second-launch", "Objects counted")
     passed("once allowed, launch goes straight to the live view")
 
 
 def refuse_for_good():
-    clear_data()
+    close(f"pm clear {PACKAGE}")
     launch()
     tap(REFUSE)
     tap("Allow camera")
@@ -188,7 +189,7 @@ def refuse_for_good():
 
 def main():
     screenshots.mkdir(parents=True, exist_ok=True)
-    clear_data()
+    close(f"pm clear {PACKAGE}")
     shell("settings put system accelerometer_rotation 0")
     shell("settings put system user_rotation 0")
     recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "180", RECORDING])

@@ -4,11 +4,11 @@ import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import io.github.surpdeh.sheepcounter.counting.Detection
 import kotlin.math.abs
 
-/** A picture, and what the desktop models find in it. `scripts/desktop-reference.py` makes both. */
+/** A picture, and what the desktop model finds in it. `scripts/desktop-reference.py` makes both. */
 object DesktopReference {
     fun picture(): ByteArray = resource("picture.jpg")
 
-    /** [model] is `yolo26s` or `yolo26n`. */
+    /** [model] is a name such as `yolo26s`. */
     fun detections(model: String): List<Detection> =
         resource("$model.csv").decodeToString().trim().lines().drop(1).map { line ->
             val cells = line.split(",")

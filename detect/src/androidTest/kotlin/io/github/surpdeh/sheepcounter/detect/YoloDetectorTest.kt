@@ -24,7 +24,7 @@ class YoloDetectorTest {
     private val picture = DesktopReference.picture().let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
     @Test
-    fun bothModelsAgreeWithTheDesktop() {
+    fun everyModelAgreesWithTheDesktop() {
         for (model in YoloModel.entries) {
             YoloDetector.open(context, model).use { detector ->
                 val found = detector.detect(BitmapFrame(FrameTime(0), picture))

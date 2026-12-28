@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Redraw the reference picture and list what the desktop models find in it.
+"""Redraw the reference picture and list what the desktop model finds in it.
 
 Phone tests compare their own detections with this list. It needs `pip install ultralytics scikit-image`,
-and yolo26s.pt and yolo26n.pt, which Ultralytics downloads into the current folder.
+and yolo26s.pt, which Ultralytics downloads into the current folder.
 
   desktop-reference.py [output folder]
 """
@@ -26,8 +26,8 @@ for name, size, corner in (
 path = out / "picture.jpg"
 picture.save(path, quality=80)
 
-for model in "yolo26s", "yolo26n":
-    # The phone's models keep the head that needs overlapping boxes removed, so use the same head here.
+for model in ("yolo26s",):
+    # The phone's model keeps the head that needs overlapping boxes removed, so use the same head here.
     result = YOLO(f"{model}.pt").predict(path, imgsz=640, rect=False, nms=True, conf=0.25, iou=0.5, agnostic_nms=True)[0]
     lines = ["label,confidence,left,top,right,bottom"]
     for box in result.boxes:
