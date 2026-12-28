@@ -1,5 +1,6 @@
 package io.github.surpdeh.sheepcounter.counting
 
+import java.util.SortedMap
 import kotlin.math.IEEErem
 import kotlin.math.PI
 import kotlin.math.abs
@@ -32,6 +33,9 @@ data class CountingConfig(
     val historySeconds: Double = 60.0,
 )
 
+/** What a new engine needs to go on with a count. [travelDegrees] is null until the line is locked. */
+data class Progress(val tally: Int = 0, val travelDegrees: Float? = null)
+
 /** The state of the count at one frame. */
 data class CountedFrame(
     val tracks: List<Track>,
@@ -61,13 +65,19 @@ data class CountedFrame(
  *
  * Not safe to use on two threads at once.
  */
-class CountingEngine(private val config: CountingConfig = CountingConfig()) {
-    private val tracker = Tracker()
-    private var line: Line? = null
-    private var travel = Travel()
-    private val paths = sortedMapOf<Int, Path>()
+class CountingEngine(private val config: CountingConfig = CountingConfig(), saved: Progress = Progress()) {
+    private var tracker = Tracker()
+    private var count = Count(saved)
+
+    /** Goes on counting as if there had been no reset, so that [undoReset] also has what passed since. */
+    private var beforeReset: Count? = null
     private var lastTime: FrameTime? = null
-    private var tally = 0
+
+    /** The state after the last call. */
+    var current = count.at(emptyList(), emptyList())
+        private set
+
+    val progress get() = count.progress()
 
     /** Frame times strictly increase. */
     fun update(frame: Frame, detections: List<Detection>): CountedFrame {
@@ -76,41 +86,83 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
         lastTime = time
         val tracks = tracker.update(time, detections)
         val sightings = tracks.filterNot { it.isHidden }.associate { it.id to Sighting(it, frame) }
-
-        val events = mutableListOf<CountEvent>()
-        for ((id, sighting) in sightings) events += paths.getOrPut(id) { Path(id, time) }.see(sighting)
         val ids = tracks.mapTo(mutableSetOf()) { it.id }
-        for (path in paths.values) if (path.id !in ids) events += path.end(time, isLost = path.id in tracker.lost)
-        if (line == null) {
-            travel.follow(sightings.values, time, seconds)
-            if (travel.isSteady(time)) events += lock(time)
-        }
-        paths.values.removeIf { it.isForgotten(time) }
+        beforeReset?.update(time, seconds, sightings, ids)
+        return show(tracks, count.update(time, seconds, sightings, ids))
+    }
 
-        events.forEach { if (it is Crossing) tally += it.direction.step }
-        return CountedFrame(
+    /**
+     * Sets the tally to zero and finds the direction again. An animal that has not passed yet can still be counted.
+     * [undoReset] takes it back, unless [canUndo] is false. In that case an earlier reset can still be undone.
+     */
+    fun reset(canUndo: Boolean = true) {
+        val old = count
+        count = old.startOver()
+        if (canUndo) beforeReset = old
+        show(current.tracks)
+    }
+
+    /** Makes it as if the last reset had not happened. Does nothing when there is none to undo. */
+    fun undoReset() {
+        count = beforeReset ?: return
+        beforeReset = null
+        show(current.tracks)
+    }
+
+    fun forgetReset() {
+        beforeReset = null
+    }
+
+    /** Call this when the camera was away, because the animals it shows next are not the ones it showed last. */
+    fun forgetAnimals() {
+        tracker = Tracker()
+        lastTime = null
+        count = Count(count.progress())
+        beforeReset = beforeReset?.let { Count(it.progress()) }
+        show(emptyList())
+    }
+
+    private fun show(tracks: List<Track>, events: List<CountEvent> = emptyList()) =
+        count.at(tracks, events).also { current = it }
+
+    private inner class Count(saved: Progress, private val paths: SortedMap<Int, Path> = sortedMapOf()) {
+        var tally = saved.tally
+            private set
+        var line = saved.travelDegrees?.let { Line(it.toDouble()) }
+            private set
+        private val travel = Travel()
+
+        fun progress() = Progress(tally, line?.travelDegrees)
+
+        fun startOver() = Count(Progress(), paths.filterValues { !it.hasEnded }.mapValuesTo(sortedMapOf()) { it.value.startOver() })
+
+        fun update(time: FrameTime, seconds: Double, sightings: Map<Int, Sighting>, ids: Set<Int>): List<CountEvent> {
+            val events = mutableListOf<CountEvent>()
+            for ((id, sighting) in sightings) events += paths.getOrPut(id) { Path(id, time) }.see(sighting, line)
+            for (path in paths.values) if (path.id !in ids) events += path.end(time, isLost = path.id in tracker.lost, line)
+            if (line == null) {
+                travel.follow(sightings.values, time, seconds)
+                if (travel.isSteady(time)) events += lock(time)
+            }
+            paths.values.removeIf { it.isForgotten(time, line) }
+            events.forEach { if (it is Crossing) tally += it.direction.step }
+            return events
+        }
+
+        private fun lock(time: FrameTime): List<CountEvent> {
+            val locked = Line(checkNotNull(travel.degrees))
+            line = locked
+            return paths.values.flatMap { it.replay(locked) }.sortedBy { it.time } + LineLocked(time, locked.travelDegrees)
+        }
+
+        fun at(tracks: List<Track>, events: List<CountEvent>) = CountedFrame(
             tracks = tracks,
-            countedTracks = paths.values.filter { it.net > 0 && it.id in ids }.mapTo(mutableSetOf()) { it.id },
+            countedTracks = tracks.mapNotNullTo(mutableSetOf()) { track -> track.id.takeIf { id -> (paths[id]?.net ?: 0) > 0 } },
             travelDegrees = line?.travelDegrees ?: travel.degrees?.toFloat(),
             isLocked = line != null,
             tally = tally,
             events = events,
         )
-    }
-
-    /** Sets the tally to zero and finds the direction again. An animal that has not passed yet can still be counted. */
-    fun reset() {
-        tally = 0
-        line = null
-        travel = Travel()
-        paths.values.removeIf { it.hasEnded }
-        paths.values.forEach { it.restart() }
-    }
-
-    private fun lock(time: FrameTime): List<CountEvent> {
-        val locked = Line(checkNotNull(travel.degrees))
-        line = locked
-        return paths.values.flatMap { it.replay() }.sortedBy { it.time } + LineLocked(time, locked.travelDegrees)
     }
 
     /** Where an animal was seen, in frame heights from the counting point. */
@@ -157,9 +209,8 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
         var hasEnded = false
             private set
 
-        fun see(sighting: Sighting): List<Crossing> {
+        fun see(sighting: Sighting, line: Line?): List<Crossing> {
             lastSeen = sighting.time
-            val line = line
             if (line == null) {
                 sightings += sighting
                 return emptyList()
@@ -174,7 +225,7 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
             return listOf(Crossing(sighting.time, id, newSide))
         }
 
-        fun end(time: FrameTime, isLost: Boolean): List<Unresolved> {
+        fun end(time: FrameTime, isLost: Boolean, line: Line?): List<Unresolved> {
             if (hasEnded) return emptyList()
             hasEnded = true
             if (isLost) lostAt = time
@@ -182,10 +233,10 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
         }
 
         /** Goes over the sightings from before there was a line. */
-        fun replay(): List<CountEvent> {
+        fun replay(line: Line): List<CountEvent> {
             val past = sightings.toList()
             sightings.clear()
-            return past.flatMap(::see) + unresolved()
+            return past.flatMap { see(it, line) } + unresolved()
         }
 
         private fun unresolved(): List<Unresolved> {
@@ -193,16 +244,16 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
             return if (side == Direction.BACKWARD) listOf(Unresolved(time, id, lastSeen)) else emptyList()
         }
 
-        fun isForgotten(time: FrameTime): Boolean {
+        fun isForgotten(time: FrameTime, line: Line?): Boolean {
             if (line != null) return hasEnded
             while (sightings.size > 1 && time.secondsSince(sightings.first().time) > config.historySeconds) sightings.removeFirst()
             return hasEnded && time.secondsSince(lastSeen) > config.historySeconds
         }
 
-        fun restart() {
-            while (sightings.size > 1) sightings.removeFirst()
-            side = null
-            net = 0
+        /** The same animal for a new count, which knows only where it was last. */
+        fun startOver(): Path {
+            val last = sightings.lastOrNull()
+            return Path(id, lastSeen).also { if (last != null) it.sightings += last }
         }
     }
 
