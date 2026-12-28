@@ -39,7 +39,6 @@ import io.github.surpdeh.sheepcounter.detect.YoloDetector
 class ReplayActivity : ComponentActivity() {
     private var count by mutableStateOf(LiveCount<BitmapFrame>())
     private var status by mutableStateOf<String?>(null)
-    private val vibration by lazy { CountVibration(this) }
     private var detector: YoloDetector? = null
     private var source: VideoFileFrameSource? = null
 
@@ -49,7 +48,7 @@ class ReplayActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SheepCounterTheme {
-                ReplayScreen(count, vibration, status)
+                ReplayScreen(count, status)
             }
         }
     }
@@ -71,7 +70,6 @@ class ReplayActivity : ComponentActivity() {
             source.start {
                 val open = detector ?: YoloDetector.open(this).also { opened -> detector = opened }
                 val counted = count.update(it, open.detect(it))
-                vibration.follow(counted)
                 val seen = counted.tracks.filterNot { track -> track.isHidden }
                 seen.mapTo(labels) { track -> track.label }
                 tracks = maxOf(tracks, seen.maxOfOrNull { track -> track.id } ?: 0)
@@ -95,9 +93,8 @@ class ReplayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReplayScreen(count: LiveCount<BitmapFrame>, vibration: CountVibration, status: String?) {
+private fun ReplayScreen(count: LiveCount<BitmapFrame>, status: String?) {
     val state by count.state.collectAsState()
-    val vibrates by vibration.isOn.collectAsState()
     var area by remember { mutableStateOf(IntSize.Zero) }
     val objects = state.marks(isNumbered = true) { frame, box -> box.inside(frame, area) }
     CountingScreen(
@@ -106,9 +103,8 @@ private fun ReplayScreen(count: LiveCount<BitmapFrame>, vibration: CountVibratio
             state.tally,
             message = status,
             undoableReset = state.reset,
-            vibrates = vibrates,
         ),
-        countingActions(count, vibration),
+        countingActions(count),
     ) {
         Box(Modifier.fillMaxSize().onSizeChanged { area = it }) {
             state.frame?.let { Image(it.bitmap.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize()) }

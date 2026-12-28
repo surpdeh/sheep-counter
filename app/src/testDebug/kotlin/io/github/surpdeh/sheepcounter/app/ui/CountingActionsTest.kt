@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -37,7 +36,6 @@ class CountingActionsTest {
         onReset = { calls += "Reset" },
         onUndoReset = { calls += "Undo" },
         onUndoExpired = { calls += "Undo expired" },
-        onToggleVibration = { calls += "Vibrate on each count" },
         onAllowCamera = { calls += "Allow camera" },
         onRetryCamera = { calls += "Try again" },
     )
@@ -45,7 +43,7 @@ class CountingActionsTest {
     @Test
     fun eachControlRunsItsOwnAction() {
         show(CountingUiState(CameraState.Live(), Tally(), hasVideoForFeedback = true, undoableReset = Reset(Tally(47))))
-        val controls = listOf("Save tally", "Tallies", "Record", "Feedback", "Add one", "Subtract one", "Reset", "Undo", "Vibrate on each count")
+        val controls = listOf("Save tally", "Tallies", "Record", "Feedback", "Add one", "Subtract one", "Reset", "Undo")
         controls.forEach { control(it).performClick() }
         assertEquals(controls, calls)
     }
@@ -74,12 +72,6 @@ class CountingActionsTest {
         assertEquals(emptyList<String>(), calls)
         compose.mainClock.advanceTimeBy(200)
         assertEquals(listOf("Undo expired"), calls)
-    }
-
-    @Test
-    fun vibrationSaysWhetherItIsOn() {
-        show(CountingUiState(CameraState.Live(), Tally(), vibrates = true))
-        control("Vibrate on each count").assertIsOn()
     }
 
     @Test

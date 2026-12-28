@@ -57,7 +57,7 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
         )
     }),
     CountingBelowZero({
-        SampleCounting(CountingFortySeven.copy(tally = Tally(-31), undoableReset = Reset(Tally(47)), vibrates = true))
+        SampleCounting(CountingFortySeven.copy(tally = Tally(-31), undoableReset = Reset(Tally(47))))
     }),
     CountingSpeed({
         SampleCounting(CountingFortySeven.copy(speed = DetectionSpeed(24.4f, 38, "GPU", Heat.Light)))

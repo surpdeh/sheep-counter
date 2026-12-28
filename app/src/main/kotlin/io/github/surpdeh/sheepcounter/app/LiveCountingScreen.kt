@@ -43,7 +43,6 @@ fun LiveCountingScreen() {
     val isDebugging = remember { context.isDebuggable }
     val state by detection.count.state.collectAsState()
     val objects = remember(state) { state.marks(isDebugging, camera::boxInView) }
-    val vibrates by detection.vibration.isOn.collectAsState()
     var speed by remember { mutableStateOf<DetectionSpeed?>(null) }
     var health by remember { mutableStateOf(CameraHealth.Working) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -72,12 +71,12 @@ fun LiveCountingScreen() {
         health == CameraHealth.Unavailable -> CameraState.Unavailable
         else -> CameraState.Live(objects, state.count.travelDegrees)
     }
-    val actions = countingActions(detection.count, detection.vibration).copy(
+    val actions = countingActions(detection.count).copy(
         onAllowCamera = permission.request,
         onRetryCamera = { attempt++ },
     )
     CountingScreen(
-        CountingUiState(cameraState, state.tally, undoableReset = state.reset, vibrates = vibrates, speed = speed),
+        CountingUiState(cameraState, state.tally, undoableReset = state.reset, speed = speed),
         actions,
     ) {
         AndroidView(
@@ -90,13 +89,12 @@ fun LiveCountingScreen() {
 
 private val Context.isDebuggable get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
-internal fun countingActions(count: LiveCount<*>, vibration: CountVibration) = CountingActions(
+internal fun countingActions(count: LiveCount<*>) = CountingActions(
     onAddOne = { count.correct(1) },
     onSubtractOne = { count.correct(-1) },
     onReset = count::reset,
     onUndoReset = count::undoReset,
     onUndoExpired = count::forgetReset,
-    onToggleVibration = vibration::toggle,
 )
 
 /**

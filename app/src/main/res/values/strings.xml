@@ -15,7 +15,6 @@
     <string name="reset">Reset</string>
     <string name="reset_from">Reset from %1$s</string>
     <string name="undo">Undo</string>
-    <string name="vibrate_on_count">Vibrate on each count</string>
     <string name="objects_counted">Objects counted</string>
     <string name="corrected">Corrected %1$s</string>
 

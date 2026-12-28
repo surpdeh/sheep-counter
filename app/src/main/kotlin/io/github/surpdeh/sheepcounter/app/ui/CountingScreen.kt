@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -51,8 +50,6 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +83,6 @@ data class CountingUiState(
     val message: String? = null,
     /** The last reset, while it can be undone. */
     val undoableReset: Reset? = null,
-    val vibrates: Boolean = false,
     /** Shown to testers only. */
     val speed: DetectionSpeed? = null,
 )
@@ -126,7 +122,6 @@ data class CountingActions(
     val onUndoReset: () -> Unit = {},
     /** The time to undo the reset is over. */
     val onUndoExpired: () -> Unit = {},
-    val onToggleVibration: () -> Unit = {},
     val onAllowCamera: () -> Unit = {},
     val onRetryCamera: () -> Unit = {},
 )
@@ -158,7 +153,6 @@ fun CountingScreen(state: CountingUiState, actions: CountingActions, cameraPrevi
                                     .width(IntrinsicSize.Max),
                             )
                         }
-                        VibrationToggle(state, actions, Modifier.windowInsetsPadding(safeSides(WindowInsetsSides.Bottom)))
                     }
                     ControlColumn(state, actions)
                 }
@@ -171,7 +165,6 @@ fun CountingScreen(state: CountingUiState, actions: CountingActions, cameraPrevi
                             actions,
                             Modifier.windowInsetsPadding(safeSides(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
                         )
-                        VibrationToggle(state, actions, Modifier.windowInsetsPadding(safeSides(WindowInsetsSides.End)))
                     }
                     TallyPanel(
                         state.tally,
@@ -366,29 +359,6 @@ private fun UndoNotice(reset: Reset, onUndo: () -> Unit) {
             style = MaterialTheme.typography.titleSmall,
         )
         SecondaryButton(stringResource(R.string.undo), onUndo)
-    }
-}
-
-@Composable
-private fun BoxScope.VibrationToggle(state: CountingUiState, actions: CountingActions, modifier: Modifier) {
-    if (state.camera !is CameraState.Live) return
-    val description = stringResource(R.string.vibrate_on_count)
-    Box(
-        Modifier
-            .align(Alignment.BottomEnd)
-            .then(modifier)
-            .padding(8.dp)
-            .size(48.dp)
-            .background(if (state.vibrates) MaterialTheme.colorScheme.primary else SignalColors.Chip, ControlShape)
-            .toggleable(state.vibrates, role = Role.Switch) { actions.onToggleVibration() }
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(if (state.vibrates) R.drawable.ic_vibration_on else R.drawable.ic_vibration_off),
-            contentDescription = null,
-            tint = if (state.vibrates) MaterialTheme.colorScheme.onPrimary else Color.White,
-        )
     }
 }
 

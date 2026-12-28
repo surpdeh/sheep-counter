@@ -29,7 +29,6 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
     private var detector: YoloDetector? = null
 
     val count = LiveCount<CameraFrame>(saved.get<Bundle>(KEY)?.toSavedCount() ?: SavedCount())
-    val vibration = CountVibration(application)
 
     /** Null while no frame has come from the camera since it was last away. */
     @Volatile
@@ -46,7 +45,7 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
 
     private fun onFrame(frame: CameraFrame) {
         try {
-            vibration.follow(count.update(frame, detect(frame)))
+            count.update(frame, detect(frame))
         } catch (e: Exception) {
             count.hideBoxes()
             recover(e)
