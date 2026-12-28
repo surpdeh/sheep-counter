@@ -86,7 +86,8 @@ class LiveDetectionTest {
             var capture: Capture? = null
             scenario.onActivity { activity ->
                 val detection = ViewModelProvider(activity)[LiveDetection::class.java]
-                val screen = activity.window.decorView.findPreview()?.bitmap
+                // CameraX returns an empty picture when it cannot copy the screen in time.
+                val screen = activity.window.decorView.findPreview()?.bitmap?.takeUnless { it.isEmpty() }
                 val latest = detection.latest.value
                 if (screen != null && latest != null && latest.detections.isNotEmpty()) {
                     val points = Grid.mapNotNull { point ->
@@ -100,6 +101,8 @@ class LiveDetectionTest {
             SystemClock.sleep(200)
         }
     }
+
+    private fun Bitmap.isEmpty() = Color.alpha(getPixel(width / 2, height / 2)) == 0
 
     private fun View.findPreview(): PreviewView? =
         this as? PreviewView ?: (this as? ViewGroup)?.children?.firstNotNullOfOrNull { it.findPreview() }
