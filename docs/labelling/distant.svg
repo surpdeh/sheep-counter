@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" width="480" height="190" role="img"><title>One box each while you can tell them apart, then one unclear area</title>
+<defs><g id="s"><g fill="#4a4038"><rect x="26" y="58" width="7" height="30"/><rect x="38" y="60" width="7" height="28"/><rect x="70" y="60" width="7" height="28"/><rect x="82" y="58" width="7" height="30"/></g><ellipse cx="56" cy="42" rx="46" ry="27" fill="#e9e2d3" stroke="#8c8270" stroke-width="2"/><ellipse cx="105" cy="27" rx="13" ry="17" fill="#cdbfa9" stroke="#8c8270" stroke-width="2"/><ellipse cx="93" cy="17" rx="8" ry="4" fill="#cdbfa9" stroke="#8c8270"/><circle cx="108" cy="22" r="2" fill="#222"/></g></defs>
+<rect width="480" height="190" fill="#b9c98f"/>
+<use href="#s" transform="translate(20 30) scale(0.33 0.33)"/><use href="#s" transform="translate(62 35) scale(0.33 0.33)"/><use href="#s" transform="translate(104 30) scale(0.33 0.33)"/><use href="#s" transform="translate(146 35) scale(0.33 0.33)"/><use href="#s" transform="translate(188 30) scale(0.33 0.33)"/>
+<rect x="22" y="31" width="39" height="30" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<rect x="64" y="36" width="39" height="30" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<rect x="106" y="31" width="39" height="30" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<rect x="148" y="36" width="39" height="30" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<rect x="190" y="31" width="39" height="30" fill="none" stroke="#0a8f35" stroke-width="3"/>
+<text x="20" y="110" font-family="sans-serif" font-size="14" fill="#222">One box for each sheep</text>
+<use href="#s" transform="translate(290 36) scale(0.14 0.14)"/><use href="#s" transform="translate(298 38) scale(0.14 0.14)"/><use href="#s" transform="translate(306 40) scale(0.14 0.14)"/><use href="#s" transform="translate(314 36) scale(0.14 0.14)"/><use href="#s" transform="translate(322 38) scale(0.14 0.14)"/><use href="#s" transform="translate(330 40) scale(0.14 0.14)"/><use href="#s" transform="translate(338 36) scale(0.14 0.14)"/><use href="#s" transform="translate(346 38) scale(0.14 0.14)"/><use href="#s" transform="translate(354 40) scale(0.14 0.14)"/><use href="#s" transform="translate(362 36) scale(0.14 0.14)"/><use href="#s" transform="translate(370 38) scale(0.14 0.14)"/><use href="#s" transform="translate(378 40) scale(0.14 0.14)"/><use href="#s" transform="translate(386 36) scale(0.14 0.14)"/><use href="#s" transform="translate(394 38) scale(0.14 0.14)"/><use href="#s" transform="translate(402 40) scale(0.14 0.14)"/><use href="#s" transform="translate(410 36) scale(0.14 0.14)"/><use href="#s" transform="translate(418 38) scale(0.14 0.14)"/><use href="#s" transform="translate(426 40) scale(0.14 0.14)"/>
+<rect x="286" y="32" width="160" height="22" fill="none" stroke="#b0109c" stroke-width="3"/>
+<text x="286" y="110" font-family="sans-serif" font-size="14" fill="#222">One unclear area</text>
+</svg>
