@@ -48,18 +48,19 @@ fun run(input: File, pace: Pace, counter: Counter = FixedLineCounter()): RunRepo
         val list = json.decodeFromString<BoxList>(input.readText())
         return count(input, BoxListSource(list, pace), { it.detections }, counter, list.expectedTally)
     }
-    val truth = input.resolveSibling("${input.nameWithoutExtension}.json")
-        .takeIf(File::exists)
-        ?.let { json.decodeFromString<BoxList>(it.readText()) }
     val digest = MessageDigest.getInstance("SHA-256")
     val detector = Detector<RgbFrame> { frame ->
         digest.update(ByteBuffer.allocate(Long.SIZE_BYTES).putLong(frame.time.nanos).array())
         digest.update(frame.rgb)
         ColourBoxDetector.detect(frame)
     }
-    val report = count(input, FfmpegFrameSource(input, pace), detector, counter, truth?.expectedTally)
+    val report = count(input, FfmpegFrameSource(input, pace), detector, counter, boxListBeside(input)?.expectedTally)
     return report.copy(framesSha256 = digest.digest().joinToString("") { "%02x".format(it) })
 }
+
+internal fun boxListBeside(video: File): BoxList? = video.resolveSibling("${video.nameWithoutExtension}.json")
+    .takeIf(File::exists)
+    ?.let { json.decodeFromString<BoxList>(it.readText()) }
 
 private fun <F : Frame> count(
     input: File,

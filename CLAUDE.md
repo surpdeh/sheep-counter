@@ -20,6 +20,7 @@ bash scripts/launch-smoke.sh                              # needs a phone or emu
 bash scripts/live-emulator.sh check                       # private emulator on Roger's machine, see docs/live-emulator.md
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
+bash scripts/replay.sh track build/clips/*.mp4             # follow each animal, print JSON
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app
 python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
@@ -31,7 +32,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 | Module | Holds | Android? |
 | --- | --- | --- |
 | `counting` | Core types, hardware interfaces, tracking and counting rules | No |
-| `testing` | Fakes for the hardware interfaces, synthetic clips with known tallies | No |
+| `testing` | Fakes for the hardware interfaces, synthetic clips with known tallies, made-up mobs, the tracker's score | No |
 | `replay` | Command-line clip maker and runner. Not in the app | No |
 | `detect` | `Detector` implementations | Yes |
 | `capture` | Camera and video, `FrameSource` implementations | Yes |

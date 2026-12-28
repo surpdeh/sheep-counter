@@ -9,7 +9,7 @@ import io.github.surpdeh.sheepcounter.counting.FrameTime
 import kotlin.math.hypot
 
 /**
- * A stand-in until the tracker (#11) and the counting engine (#12) exist. It joins each box to
+ * A stand-in until the counting engine (#12) exists. It does not use the tracker. It joins each box to
  * the nearest one in the last frame, and counts over an upright line in the middle, with left to right as forward.
  * It forgets a box as soon as it is hidden, so it miscounts the harder clips.
  */

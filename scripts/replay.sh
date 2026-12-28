@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes synthetic clips and counts clips on this computer. Run it with no arguments for usage.
+# Makes synthetic clips, and counts or tracks clips on this computer. Run it with no arguments for usage.
 # Video needs the ffmpeg and ffprobe commands. Box lists (.json) do not.
 set -euo pipefail
 

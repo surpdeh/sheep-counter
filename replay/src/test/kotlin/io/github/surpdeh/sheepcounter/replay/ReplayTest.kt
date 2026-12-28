@@ -10,6 +10,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -42,6 +43,31 @@ class BoxListReplayTest {
         val realTime = run(file, REAL_TIME)
         assertTrue(System.nanoTime() - start >= 960_000_000)
         assertEquals(realTime, run(file, AS_FAST_AS_POSSIBLE))
+    }
+
+    @Test
+    fun trackingComparesWithTheTrueAnimals() {
+        val report = track(boxes(SyntheticClips.hiddenForASecond))
+
+        assertEquals(200, report.frames)
+        assertEquals(3, report.tracks)
+        assertEquals(3, report.truth?.animals)
+        assertEquals(0, report.truth?.identitySwitches)
+        assertEquals(0, report.truth?.sharedTracks)
+        assertEquals(null, report.lengths)
+    }
+
+    @Test
+    fun trackingAClipWithNoTruthSaysHowLongEachTrackLasted() {
+        val list = SyntheticClips.crossing.copy(boxes = SyntheticClips.crossing.boxes.take(1)).toBoxList()
+        val unnamed = list.copy(frames = list.frames.map { frame -> frame.copy(boxes = frame.boxes.map { it.copy(animal = null) }) })
+        val text = json.encodeToString(unnamed)
+        assertFalse("animal" in text)
+        val report = track(folder.newFile("unnamed.json").apply { writeText(text) })
+
+        assertEquals(null, report.truth)
+        // It comes into view just after 0.12 s, gets its number a frame later, and leaves just before 2.88 s.
+        assertEquals(listOf(TrackLength(1, "sheep", fromNanos = 200_000_000, toNanos = 2_840_000_000)), report.lengths)
     }
 }
 
@@ -101,6 +127,20 @@ class VideoReplayTest {
         val file = folder.root.resolve("two-way.mp4")
         SyntheticClips.twoWay.writeMp4(file)
         assertEquals(run(file, AS_FAST_AS_POSSIBLE), run(file, AS_FAST_AS_POSSIBLE))
+    }
+
+    @Test
+    fun aVideoIsTrackedAgainstTheBoxListBesideIt() {
+        val clip = SyntheticClips.hiddenWhileCrossing
+        val file = folder.root.resolve("${clip.name}.mp4")
+        clip.writeMp4(file)
+        assertEquals(null, track(file).truth)
+
+        folder.root.resolve("${clip.name}.json").writeText(json.encodeToString(clip.toBoxList()))
+        val truth = track(file).truth
+        assertEquals(2, truth?.animals)
+        assertEquals(0, truth?.identitySwitches)
+        assertEquals(clip.scene.sumOf { it.animals.size }, truth?.animalFrames)
     }
 
     @Test

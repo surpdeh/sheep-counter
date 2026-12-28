@@ -19,12 +19,36 @@ its true tally. `run` prints one JSON result per clip:
 - `expectedTally` is the truth. For an `.mp4` it comes from the `.json` of the same name beside it.
 - `framesSha256` covers every timestamp and pixel. Two runs of one video must print the same value.
 
+## Check the tracker
+
+```
+bash scripts/replay.sh track build/clips/*.mp4
+bash scripts/replay.sh track --mobs 1 2 3
+```
+
+`track` runs the app's tracker and prints one JSON result per clip:
+
+- `tracks` is how many numbers the tracker gave out.
+- `truth` compares the tracks with the true animals. A clip has it when its box list names them, in `animal`. For an
+  `.mp4` the box list is the `.json` of the same name beside it.
+  - `identitySwitches` counts how often an animal went on under another number.
+  - `sharedTracks` counts the numbers that covered more than one animal.
+  - `missedFrames` counts the frames in which an animal was in view with no track on it, out of `animalFrames`. The first
+    frame of each animal is always missed, because a number takes two frames.
+- `lengths` takes the place of `truth` for other clips. It says when each number was first and last seen.
+
+`--mobs` makes two mobs of a hundred animals for each seed. One goes through a gate, and the other walks both ways and
+several abreast. Their detections have jitter, misses, false boxes, wrong labels and merged boxes. Those mistakes are
+guesses, not measured from sheep, so use the mobs to compare trackers and not to predict a count.
+
+## What is not real yet
+
 Two parts are stand-ins:
 
 - `ColourBoxDetector` finds only the coloured boxes of synthetic clips. To count a real clip on a
-  computer, give `run` a box list.
-- `FixedLineCounter` holds the place of the tracker (#11) and the counting engine (#12). It gets
-  `hidden-while-crossing` wrong. Pass the real `Counter` to `run` in `Runner.kt` when it exists.
+  computer, give `run` or `track` a box list.
+- `FixedLineCounter` holds the place of the counting engine (#12). It does not use the tracker, and gets
+  `hidden-while-crossing` and `hidden-for-a-second` wrong. Pass the real `Counter` to `run` in `Runner.kt` when it exists.
 
 ## On an emulator or phone
 
