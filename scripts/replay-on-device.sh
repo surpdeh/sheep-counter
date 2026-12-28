@@ -15,7 +15,8 @@ mkdir -p "$out"
 colours="$(mktemp)"
 trap 'rm -f "$colours"' EXIT
 
-./gradlew :app:installDebug
+./gradlew -q :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell run-as "$package" mkdir -p files
 adb push "$clip" "/data/local/tmp/$name"
 adb shell chmod 644 "/data/local/tmp/$name"
@@ -45,6 +46,7 @@ adb shell pkill -INT screenrecord || true
 wait "$recorder" || true
 adb pull /data/local/tmp/screen-recording.mp4 "$out/replay.mp4"
 adb shell rm /data/local/tmp/screen-recording.mp4
+adb shell run-as "$package" rm "files/$name"
 
 echo "${result:-No result after 2 minutes}" | tee "$out/replay.txt"
 grep -q finished "$out/replay.txt" || { adb logcat -d -s AndroidRuntime; exit 1; }
