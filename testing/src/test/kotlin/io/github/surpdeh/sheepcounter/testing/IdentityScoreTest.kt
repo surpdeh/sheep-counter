@@ -14,7 +14,7 @@ class IdentityScoreTest {
     private fun score(vararg frames: List<Pair<Int, BoundingBox>>, hidden: Set<Int> = emptySet()): IdentityScore {
         val scene = frames.indices.map { SceneFrame(FrameTime(it.toLong()), mapOf(0 to left, 1 to right), emptyList()) }
         return IdentityScore.of(scene) { time, _ ->
-            frames[time.nanos.toInt()].map { (id, box) -> Track(id, box, 0f, 0f, "sheep", time, isHidden = id in hidden) }
+            frames[time.nanos.toInt()].map { (id, box) -> Track(id, box, box.takeIf { id !in hidden }, 0f, 0f, "sheep", time) }
         }
     }
 

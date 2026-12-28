@@ -104,8 +104,8 @@ private val Context.isDebuggable get() = applicationInfo.flags and ApplicationIn
 
 /** The visible objects of a frame, placed on the view that shows the camera's picture. */
 private fun LiveCamera.marks(latest: DetectedFrame, isNumbered: Boolean): List<ObjectMark> =
-    latest.tracks.filterNot { it.isHidden }.mapNotNull { track ->
-        boxInView(latest.frame, track.box)?.let { track.mark(it, isNumbered) }
+    latest.tracks.mapNotNull { track ->
+        track.seenBox?.let { boxInView(latest.frame, it) }?.let { track.mark(it, isNumbered) }
     }
 
 /** Numbers are for debugging, so users see only the label. */

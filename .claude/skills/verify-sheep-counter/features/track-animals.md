@@ -53,7 +53,7 @@ tracks="$(sed -nE 's/.*, ([0-9]+) tracks$/\1/p' "$OUT/replay.txt")"
 - Look at `replay.mp4` for the numbers on the boxes. The cat, the cup and the person keep theirs for the whole clip.
 - The level 2 clip has 45 frames and about 6 objects. The same model on a computer gave 10 tracks, because it loses and
   finds the spoons. A tracker that gave each frame new numbers would give over 100.
-- The two-way mobs are not tracked well. About 1 number in 4 covers more than one animal, because near animals hide the
+- The two-way mobs are not tracked well. About 1 number in 5 covers more than one animal, because near animals hide the
   far ones and the detector drops boxes that overlap by half. The limits only catch a tracker that got worse.
 - The mistakes of the mobs are guesses. They compare one tracker with another, and do not say how well sheep are tracked.
 - `replay-on-device.sh` makes its own recording. Do not run `drive record` at the same time.

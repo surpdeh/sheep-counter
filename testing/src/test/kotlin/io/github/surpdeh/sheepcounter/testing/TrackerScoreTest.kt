@@ -28,7 +28,7 @@ class TrackerScoreTest {
     @Test
     fun `mobs are tracked no worse than before`() {
         assertNoWorse(HELD_OUT.map(SyntheticMobs::gate), switches = 2, sharedTracks = 2, wrongTracks = 6)
-        assertNoWorse(HELD_OUT.map(SyntheticMobs::twoWay), switches = 110, sharedTracks = 110, wrongTracks = 42)
+        assertNoWorse(HELD_OUT.map(SyntheticMobs::twoWay), switches = 106, sharedTracks = 98, wrongTracks = 36)
     }
 
     private fun assertNoWorse(mobs: List<List<SceneFrame>>, switches: Int, sharedTracks: Int, wrongTracks: Int) {

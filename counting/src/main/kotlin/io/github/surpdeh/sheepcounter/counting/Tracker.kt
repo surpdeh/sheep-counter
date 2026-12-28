@@ -9,8 +9,10 @@ import kotlin.math.sign
 data class Track(
     /** Counts from 1, and is never used again. */
     val id: Int,
-    /** Smoothed. While the animal is hidden, it is where the animal should be. */
+    /** Smoothed, for working out how the animal moves. While the animal is hidden, it is where the animal should be. */
     val box: BoundingBox,
+    /** What the detector found in this frame, for drawing. Null while the animal is hidden. */
+    val seenBox: BoundingBox?,
     /** Frame widths a second. */
     val velocityX: Float,
     /** Frame heights a second. */
@@ -18,8 +20,9 @@ data class Track(
     /** The label that most of its detections had. */
     val label: String,
     val lastSeen: FrameTime,
-    val isHidden: Boolean,
-)
+) {
+    val isHidden get() = seenBox == null
+}
 
 /** A box length is the track's own box width across the frame, and its own box height down the frame. */
 data class TrackerConfig(
@@ -50,6 +53,8 @@ data class TrackerConfig(
     val sizeCost: Double = 1.5,
     /** A match that costs this much is no better than no match. */
     val unmatchedCost: Double = 6.0,
+    /** The furthest that an animal may be from its last place, in box lengths, when it is not where it should be. */
+    val turnReach: Double = 0.7,
 )
 
 /**
@@ -79,7 +84,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         val unexpected = match(tracks, strong, time) { it.motion }
         match(tracks.filter { it.isExpected }, weak, time) { it.motion }
         // An animal that turns sharply is not where it should be, but it is still close to where it was.
-        val new = match(tracks.filter { it.isExpected }, unexpected, time) { it.turned(seconds) }
+        val new = match(tracks.filter { it.isExpected }, unexpected, time, config.turnReach) { it.turned(seconds) }
 
         tracks.forEach { it.endFrame() }
         tracks = tracks.filter { it.isAlive } + new.map { MovingTrack(it, time) }
@@ -91,11 +96,12 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         tracks: List<MovingTrack>,
         detections: List<Detection>,
         time: FrameTime,
+        reach: Double = Double.POSITIVE_INFINITY,
         motionOf: (MovingTrack) -> Motion,
     ): List<Detection> {
         val motions = tracks.map(motionOf)
         val detectionOf = assign(tracks.size, detections.size, config.unmatchedCost) { track, detection ->
-            motions[track].cost(detections[detection].box)
+            motions[track].cost(detections[detection].box, reach)
         }
         tracks.forEachIndexed { index, track ->
             if (detectionOf[index] >= 0) track.follow(motions[index], detections[detectionOf[index]], time)
@@ -112,6 +118,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         private var sight = Sight.SEEN
         private var lastSeen = time
         private var lastBox = first.box
+        private var seenBox: BoundingBox? = first.box
         private var secondsHidden = 0.0
         private var framesSeen = 1
         private var id: Int? = null
@@ -133,6 +140,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
             motion.follow(detection.box, secondsHidden)
             this.motion = motion
             lastBox = motion.box
+            seenBox = detection.box
             sight = Sight.SEEN
             lastSeen = time
             secondsHidden = 0.0
@@ -142,7 +150,9 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         }
 
         fun endFrame() {
-            if (sight == Sight.EXPECTED) sight = Sight.HIDDEN
+            if (sight != Sight.EXPECTED) return
+            sight = Sight.HIDDEN
+            seenBox = null
         }
 
         val isAlive: Boolean
@@ -156,11 +166,11 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
             Track(
                 id = id,
                 box = motion.box,
+                seenBox = seenBox,
                 velocityX = motion.x.speed.toFloat(),
                 velocityY = motion.y.speed.toFloat(),
                 label = labels.maxBy { it.value }.key,
                 lastSeen = lastSeen,
-                isHidden = sight == Sight.HIDDEN,
             )
         }
     }
@@ -183,10 +193,14 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
             y.follow(box.top, box.bottom, seconds)
         }
 
-        /** How badly [box] fits. A track with a sure place beats one that could be anywhere. */
-        fun cost(box: BoundingBox): Double {
+        /**
+         * How badly [box] fits. A track with a sure place beats one that could be anywhere. Nothing further away than
+         * [reach], in box lengths, fits.
+         */
+        fun cost(box: BoundingBox, reach: Double): Double {
             val across = x.fit(box.left, box.right)
             val down = y.fit(box.top, box.bottom)
+            if (across.distance > reach || down.distance > reach) return Double.POSITIVE_INFINITY
             val distanceSquared = across.distanceSquared + down.distanceSquared
             if (distanceSquared > config.maxDistance * config.maxDistance) return Double.POSITIVE_INFINITY
             return distanceSquared + ln(across.variance) + ln(down.variance) +
@@ -194,8 +208,11 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         }
     }
 
-    /** [sizeChange] is the logarithm of the ratio, so that half and double are alike. */
-    private class Fit(val distanceSquared: Double, val variance: Double, val sizeChange: Double)
+    /** [distance] is in box lengths. [sizeChange] is the logarithm of the ratio, so that half and double are alike. */
+    private class Fit(val distance: Double, val variance: Double, val sizeChange: Double) {
+        /** In variances. */
+        val distanceSquared get() = distance * distance / variance
+    }
 
     /**
      * The place, speed and size of a box along one side of the frame. It is a Kalman filter for constant speed, whose
@@ -224,8 +241,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
 
         fun fit(low: Float, high: Float): Fit {
             val variance = centreVariance + boxVariance(low, high)
-            val off = ((low + high) / 2.0 - centre) / size
-            return Fit(off * off / variance, variance, abs(ln(sizeOf(low, high) / size)))
+            return Fit(abs((low + high) / 2.0 - centre) / size, variance, abs(ln(sizeOf(low, high) / size)))
         }
 
         fun follow(low: Float, high: Float, seconds: Double) {

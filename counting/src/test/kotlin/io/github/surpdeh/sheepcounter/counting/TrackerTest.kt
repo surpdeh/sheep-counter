@@ -138,6 +138,21 @@ class TrackerTest {
     }
 
     @Test
+    fun `an animal that appears a body length behind a lost one is a new animal`() {
+        walkForASecond()
+        see(1.1, animal(.3))
+        assertEquals(listOf(1 to true, 2 to false), see(1.2, animal(.28)).map { it.id to it.isHidden })
+    }
+
+    @Test
+    fun `the box to draw is the one just detected`() {
+        walkForASecond()
+        val covered = animal(.4, width = .06)
+        assertEquals(covered.box, see(1.1, covered).single().seenBox)
+        assertEquals(null, see(1.2).single().seenBox)
+    }
+
+    @Test
     fun `animals keep their numbers when they pass each other`() {
         val last = (0..20).map { see(it * .1, animal(.2 + it * .03), animal(.8 - it * .03, y = .55)) }.last()
         assertEquals(listOf(1, 2), last.map { it.id })

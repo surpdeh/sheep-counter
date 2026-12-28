@@ -21,8 +21,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Times the tracker on a mob, then runs each [YoloModel] on live camera frames for ten minutes, on the GPU or else the CPU. It lets the phone cool down before
- * each run, so that all start alike.
+ * Times the tracker on a mob, then runs each [YoloModel] on live camera frames for ten minutes, on the GPU or else the
+ * CPU. It lets the phone cool down before each run, so that all start alike.
  *
  * Call it on one thread. It moves on as frames arrive, so it needs a running camera.
  */

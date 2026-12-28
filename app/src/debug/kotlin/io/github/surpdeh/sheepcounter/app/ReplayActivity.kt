@@ -70,7 +70,7 @@ class ReplayActivity : ComponentActivity() {
             source.start {
                 val open = detector ?: YoloDetector.open(this).also { opened -> detector = opened }
                 val seen = tracker.update(it.time, open.detect(it)).filterNot { track -> track.isHidden }
-                objects = seen.map { track -> track.mark(track.box, isNumbered = true) }
+                objects = seen.mapNotNull { track -> track.seenBox?.let { box -> track.mark(box, isNumbered = true) } }
                 seen.mapTo(labels) { track -> track.label }
                 tracks = maxOf(tracks, seen.maxOfOrNull { track -> track.id } ?: 0)
                 frames++
