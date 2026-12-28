@@ -92,7 +92,7 @@ def close(command):
 
 
 def launch():
-    # Not -W: if the app dies while it starts, that waits forever.
+    # Not -W: if the app dies while it starts, that can wait for hours.
     shell(f"am start -n {PACKAGE}/.app.MainActivity")
 
 
