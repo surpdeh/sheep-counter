@@ -17,7 +17,7 @@ Users of the release app never see it.
 ```sh level-2
 bash scripts/replay-on-device.sh capture/src/androidTest/assets/dropped-frames.mp4 "$OUT"
 grep "Boxes seen on screen: blue red yellow" "$OUT/replay.txt"
-drive wait "Replay of dropped-frames.mp4 finished: 113 frames, found nothing"
+drive wait "Replay of dropped-frames.mp4 finished: 113 frames, found nothing, 0 tracks"
 drive screenshot finished
 ```
 

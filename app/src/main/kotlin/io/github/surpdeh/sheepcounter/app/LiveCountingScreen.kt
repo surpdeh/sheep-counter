@@ -28,7 +28,9 @@ import io.github.surpdeh.sheepcounter.app.ui.Heat
 import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
 import io.github.surpdeh.sheepcounter.capture.CameraHealth
 import io.github.surpdeh.sheepcounter.capture.LiveCamera
+import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import io.github.surpdeh.sheepcounter.counting.Tally
+import io.github.surpdeh.sheepcounter.counting.Track
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -46,7 +48,7 @@ fun LiveCountingScreen() {
     val detection = viewModel<LiveDetection>()
     val camera = detection.camera
     val power = remember { context.getSystemService(PowerManager::class.java) }
-    val showSpeed = remember { context.isDebuggable }
+    val isDebugging = remember { context.isDebuggable }
     var objects by remember { mutableStateOf(emptyList<ObjectMark>()) }
     var speed by remember { mutableStateOf<DetectionSpeed?>(null) }
     var health by remember { mutableStateOf(CameraHealth.Working) }
@@ -65,10 +67,10 @@ fun LiveCountingScreen() {
         }
         LaunchedEffect(detection) {
             detection.latest.collect { latest ->
-                objects = latest?.let { camera.marks(it) }.orEmpty()
+                objects = latest?.let { camera.marks(it, isDebugging) }.orEmpty()
             }
         }
-        if (showSpeed) {
+        if (isDebugging) {
             LaunchedEffect(detection) {
                 while (true) {
                     speed = detection.latest.value?.speed?.copy(heat = Heat.of(power.currentThermalStatus))
@@ -100,7 +102,12 @@ fun LiveCountingScreen() {
 
 private val Context.isDebuggable get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
-/** The objects of a frame, placed on the view that shows the camera's picture. */
-internal fun LiveCamera.marks(latest: DetectedFrame): List<ObjectMark> = latest.detections.mapNotNull { detection ->
-    boxInView(latest.frame, detection.box)?.let { ObjectMark(it, detection.label, isCounted = false) }
-}
+/** The visible objects of a frame, placed on the view that shows the camera's picture. */
+private fun LiveCamera.marks(latest: DetectedFrame, isNumbered: Boolean): List<ObjectMark> =
+    latest.tracks.filterNot { it.isHidden }.mapNotNull { track ->
+        boxInView(latest.frame, track.box)?.let { track.mark(it, isNumbered) }
+    }
+
+/** Numbers are for debugging, so users see only the label. */
+internal fun Track.mark(box: BoundingBox, isNumbered: Boolean) =
+    ObjectMark(box, if (isNumbered) "$label $id" else label, isCounted = false)
