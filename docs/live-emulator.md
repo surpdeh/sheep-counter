@@ -27,7 +27,38 @@ Android 14 (API 34) on a Pixel 6 profile, with no window.
    `ANDROID_SDK_DIR` for every command to put it elsewhere. It also points the
    checkout's `local.properties` at that SDK and runs one build.
 
+5. Run Claude Code Remote Control as a systemd system service, so that it comes back
+   after a restart, a crash or a long network outage. These settings matter:
+
+   ```
+   [Unit]
+   Wants=network-online.target
+   After=network-online.target
+
+   [Service]
+   User=ACCOUNT
+   WorkingDirectory=WORKSPACE
+   ExecStart=CLAUDE remote-control --name android-emulator --capacity 2
+   Restart=always
+   RestartSec=30
+   NoNewPrivileges=yes
+   CPUWeight=50
+   MemoryHigh=8G
+   MemoryMax=9G
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   Replace `ACCOUNT`, `WORKSPACE` and `CLAUDE` with the account's name, its workspace
+   folder and the full path of its `claude` command. Sign in and accept the Remote
+   Control questions once in a terminal first. `CPUWeight` and the memory limits
+   protect other services on the machine, and they cover the emulator too.
+
 ## What agents run
+
+A cloud thread starts a Remote Control session on the machine and gives it these
+commands. If the machine is off or not connected, use GitHub Actions instead.
 
 ```
 exports="$(bash scripts/live-emulator.sh start)" && eval "$exports"
@@ -48,10 +79,11 @@ bash scripts/live-emulator.sh stop
 
 - The emulator, the agents and the app builds have all the access of the account
   they run under. That is why it needs its own account.
-- The emulator can reach the home network. Isolating it is not done yet.
+- The agents and the emulator can reach the home network. Roger chose not to block it
+  for now. `IPAddressDeny` in the service can block it.
 - Do not register the machine as a GitHub Actions runner. Any
   branch or pull request that runs a workflow could then run code on the machine.
 - Agents work on the machine itself, through Claude Code Remote Control. Agents on
   other machines cannot reach the emulator.
 - The emulator runs at low priority, but a build or a boot can still load every
-  processor. Stop the emulator when you finish.
+  processor. Stop the emulator when you finish. Stopping the service also stops it.
