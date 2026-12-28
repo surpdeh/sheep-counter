@@ -18,6 +18,7 @@ done
 sdk="${ANDROID_SDK_DIR:-/opt/android-sdk}"
 tools_zip="commandlinetools-linux-13114758_latest.zip"
 sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+read -ra extra_packages <<<"${ANDROID_SDK_EXTRA_PACKAGES:-}"
 
 if [ ! -x "$sdkmanager" ]; then
     tmp="$(mktemp -d)"
@@ -40,7 +41,7 @@ fi
 # `yes` ends with SIGPIPE, which pipefail would report as a failure.
 yes | "$sdkmanager" "${proxy_args[@]}" --sdk_root="$sdk" --licenses >/dev/null || true
 "$sdkmanager" "${proxy_args[@]}" --sdk_root="$sdk" \
-    "platform-tools" "platforms;android-37.1" "build-tools;36.0.0"
+    "platform-tools" "platforms;android-37.1" "build-tools;36.0.0" "${extra_packages[@]}"
 
 echo "Android SDK ready in $sdk"
 

@@ -16,6 +16,7 @@ python3 scripts/update-pstack.py [commit]                 # recopy pstack into .
 .claude/skills/verify-sheep-counter/drive prove --all      # run the feature map and save proof
 .claude/skills/verify-sheep-counter/drive ci               # read the proof GitHub Actions made for HEAD
 bash scripts/launch-smoke.sh                              # needs a phone or emulator
+bash scripts/live-emulator.sh check                       # private emulator on Roger's machine, see docs/live-emulator.md
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
