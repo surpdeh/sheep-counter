@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 PACKAGE = "io.github.surpdeh.sheepcounter"
 RECORDING = "/data/local/tmp/camera-flow.mp4"
 TIMEOUT = 30
+ADB_TIMEOUT = 60
 
 # The system's permission dialog, by resource id, because its wording changes between versions.
 REFUSE = "permission_deny_button"
@@ -29,7 +30,10 @@ screenshots = evidence / "camera"
 
 
 def adb(*args):
-    return subprocess.run(["adb", *args], check=True, capture_output=True).stdout
+    try:
+        return subprocess.run(["adb", *args], check=True, capture_output=True, timeout=ADB_TIMEOUT).stdout
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"FAILED: no answer in {ADB_TIMEOUT} seconds from adb {' '.join(args)}") from None
 
 
 def shell(command):
@@ -191,7 +195,7 @@ def main():
         raise
     finally:
         shell("pkill -INT screenrecord || true")
-        recorder.wait()
+        recorder.wait(ADB_TIMEOUT)
         adb("pull", RECORDING, str(evidence / "camera-flow.mp4"))
         shell(f"rm {RECORDING}")
         shell("settings put system user_rotation 0")
