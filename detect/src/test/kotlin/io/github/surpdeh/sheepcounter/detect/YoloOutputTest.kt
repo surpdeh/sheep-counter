@@ -41,8 +41,9 @@ class YoloOutputTest {
     }
 
     @Test
-    fun `faint boxes are left out`() {
-        assertEquals(0, detect(Box(.5f, .5f, .2f, .4f, sheep = .2f)).size)
+    fun `boxes too faint for the tracker are left out`() {
+        assertEquals(1, detect(Box(.5f, .5f, .2f, .4f, sheep = .12f)).size)
+        assertEquals(0, detect(Box(.5f, .5f, .2f, .4f, sheep = .08f)).size)
     }
 
     @Test
