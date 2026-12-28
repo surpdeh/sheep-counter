@@ -75,7 +75,33 @@ data class CountingUiState(
     val hasVideoForFeedback: Boolean = false,
     /** A short confirmation, such as "Saved 47". */
     val message: String? = null,
+    /** Shown to testers only. */
+    val speed: DetectionSpeed? = null,
 )
+
+/** How well the phone keeps up with the camera. */
+data class DetectionSpeed(
+    val framesPerSecond: Float,
+    val detectionMillis: Int,
+    val processor: String,
+    val heat: Heat = Heat.None,
+)
+
+/** Android's thermal states, in the order of its status numbers. */
+enum class Heat(internal val label: Int) {
+    None(R.string.heat_none),
+    Light(R.string.heat_light),
+    Moderate(R.string.heat_moderate),
+    Severe(R.string.heat_severe),
+    Critical(R.string.heat_critical),
+    Emergency(R.string.heat_emergency),
+    Shutdown(R.string.heat_shutdown),
+    ;
+
+    companion object {
+        fun of(thermalStatus: Int) = entries[thermalStatus]
+    }
+}
 
 data class CountingActions(
     val onSave: () -> Unit = {},
@@ -167,6 +193,7 @@ private fun CameraStatus(state: CountingUiState, actions: CountingActions, modif
             }
         }
         if (state.message != null) Message(state.message)
+        if (state.speed != null) SpeedChip(state.speed)
         when (state.camera) {
             is CameraState.Live -> Unit
             CameraState.PermissionRefused -> CameraNotice(
@@ -262,6 +289,18 @@ private fun TravelChip(travelDegrees: Float?) {
             tint = Color.White,
         )
     }
+}
+
+@Composable
+private fun SpeedChip(speed: DetectionSpeed) {
+    val text = stringResource(
+        R.string.detection_speed,
+        speed.framesPerSecond.roundToInt(),
+        speed.detectionMillis,
+        speed.processor,
+        stringResource(speed.heat.label),
+    )
+    Chip(text, SignalColors.Chip, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

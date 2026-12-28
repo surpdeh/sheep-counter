@@ -17,7 +17,7 @@ Users of the release app never see it.
 ```sh level-2
 bash scripts/replay-on-device.sh capture/src/androidTest/assets/dropped-frames.mp4 "$OUT"
 grep "Boxes seen on screen: blue red yellow" "$OUT/replay.txt"
-drive wait "Replay of dropped-frames.mp4 finished: 113 frames"
+drive wait "Replay of dropped-frames.mp4 finished: 113 frames, found nothing"
 drive screenshot finished
 ```
 
@@ -27,5 +27,7 @@ drive screenshot finished
 - The proof does not show that all 113 frames were drawn. The emulator and its recorder skip some.
 - The clip ends on an empty frame, so `finished.png` has no boxes. Look at `replay.mp4` for them.
 - `replay-on-device.sh` makes its own recording, `replay.mp4`. Do not run `drive record` at the same time.
+- `found nothing` is right for this clip. The detector knows animals and objects, not coloured boxes. The boxes on
+  screen come from the clip. [Detect objects](./detect-objects.md) has a clip with real objects.
 - The replay shows the clip only. It does not count yet, so it proves nothing about the tally.
 - Give it no real sheep video on GitHub Actions. The evidence there is public.

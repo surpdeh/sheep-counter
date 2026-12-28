@@ -46,7 +46,7 @@ class LiveCameraTest {
             scenario.onActivity { activity = it }
             val health = runBlocking {
                 withTimeout(TIMEOUT_MILLIS) {
-                    withContext(Dispatchers.Main) { LiveCamera(activity).run(activity).first() }
+                    withContext(Dispatchers.Main) { LiveCamera(activity, Runnable::run).run(activity).first() }
                 }
             }
             assertEquals(CameraHealth.Working, health)

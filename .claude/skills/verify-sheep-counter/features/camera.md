@@ -27,4 +27,5 @@ python3 scripts/camera_flow.py "$OUT"
 - `camera_flow.py` erases the app's data. `drive launch --fresh` stops this block first on a real phone.
 - `camera_flow.py` makes its own recording, `camera-flow.mp4`, and stops every other screen recording. Do not run
   `drive record` at the same time.
-- The emulator's camera shows a drawn scene. It proves nothing about picture quality or speed on a phone.
+- The emulator's camera shows a still picture, `testing/src/main/resources/reference/picture.jpg`. It proves nothing
+  about picture quality or speed on a phone.

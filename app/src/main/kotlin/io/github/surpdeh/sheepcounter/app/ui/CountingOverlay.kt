@@ -106,7 +106,7 @@ private fun DrawScope.drawObject(mark: ObjectMark, measurer: TextMeasurer, style
     val tick = if (mark.isCounted) text.size.height * .6f else 0f
     val tickGap = if (mark.isCounted) 3.dp.toPx() else 0f
     val label = Size(text.size.width + tickGap + tick + 2 * pad, text.size.height + 2.dp.toPx())
-    val labelTopLeft = Offset(bounds.left.coerceAtMost(size.width - label.width).coerceAtLeast(0f), bounds.top)
+    val labelTopLeft = Offset(bounds.left.coerceAtMost(size.width - label.width).coerceAtLeast(0f), bounds.top.coerceAtLeast(0f))
     val radius = CornerRadius(corner.toPx())
     val tab = Path().apply {
         addRoundRect(RoundRect(Rect(labelTopLeft, label), topLeft = radius, bottomRight = radius))

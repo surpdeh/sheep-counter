@@ -1,18 +1,31 @@
 package io.github.surpdeh.sheepcounter.capture
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.hardware.display.DisplayManager
 import android.util.Log
+import android.util.Size
+import android.view.Display
 import android.view.Surface
 import android.view.View
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.asFlow
+import io.github.surpdeh.sheepcounter.counting.BoundingBox
+import io.github.surpdeh.sheepcounter.counting.FrameSource
+import io.github.surpdeh.sheepcounter.counting.FrameTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -23,14 +36,37 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 
 enum class CameraHealth { Working, Unavailable }
 
-/** The back camera and the view that shows its picture. Use it on the main thread only. */
-class LiveCamera(private val context: Context) {
-    private val preview = Preview.Builder().build().apply { surfaceProvider = HiddenSurfaceProvider }
-    private var shownIn: View? = null
+/** An upright picture from the camera. [sensorToFrame] says which part of the camera's sensor it shows. */
+class CameraFrame(time: FrameTime, bitmap: Bitmap, internal val sensorToFrame: Matrix) : BitmapFrame(time, bitmap)
+
+/**
+ * The back camera, its frames, and the view that shows its picture. Use it on the main thread only.
+ *
+ * `onFrame` runs on [frameExecutor], which must run one task at a time. While `onFrame` is busy one more frame is made
+ * ready for it, and the camera drops the rest, so frames never queue up.
+ */
+class LiveCamera(private val context: Context, private val frameExecutor: Executor) : FrameSource<CameraFrame> {
+    private val preview = Preview.Builder().setResolutionSelector(fullPicture()).build()
+        .apply { surfaceProvider = HiddenSurfaceProvider }
+    private val analysis = ImageAnalysis.Builder()
+        .setResolutionSelector(fullPicture(FrameSize))
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+        .build()
+    private val displays = context.getSystemService(DisplayManager::class.java)
+    private var shownIn: PreviewView? = null
+
+    /** Makes frames ready, so that `onFrame` does not have to wait for that. Its thread ends when it has no work. */
+    private val copier = ThreadPoolExecutor(1, 1, 1, TimeUnit.SECONDS, LinkedBlockingQueue()).apply { allowCoreThreadTimeOut(true) }
+    private var delivery: Delivery<CameraFrame>? = null
 
     /** Held while bound, so that a cancelled run cannot unbind the camera after the next run has bound it. */
     private val binding = Mutex()
@@ -42,17 +78,65 @@ class LiveCamera(private val context: Context) {
     fun run(owner: LifecycleOwner): Flow<CameraHealth> = flow {
         val provider = ProcessCameraProvider.awaitInstance(context)
         binding.withLock {
+            // Turning the phone from one side to the other does not restart the activity, so listen for it.
+            val rotation = RotationListener()
+            displays.registerDisplayListener(rotation, null)
             try {
-                val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                rotation.onDisplayChanged(Display.DEFAULT_DISPLAY)
+                val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
                 emitAll(camera.cameraInfo.cameraState.asFlow().toHealth())
             } finally {
-                provider.unbind(preview)
+                provider.unbind(preview, analysis)
+                displays.unregisterDisplayListener(rotation)
             }
         }
     }.catch {
         if (it !is Exception) throw it
         Log.w("LiveCamera", "Could not start the camera", it)
         emit(CameraHealth.Unavailable)
+    }
+
+    override fun start(onFrame: (CameraFrame) -> Unit) {
+        stop()
+        val delivery = Delivery(frameExecutor, onFrame).also { delivery = it }
+        analysis.setAnalyzer(copier) { image ->
+            // The camera picks the next frame when this one closes, so close it only once onFrame can take it.
+            image.use { delivery.give(it.toFrame()) }
+        }
+    }
+
+    override fun stop() {
+        analysis.clearAnalyzer()
+        delivery?.stop()
+        delivery = null
+    }
+
+    private fun ImageProxy.toFrame(): CameraFrame {
+        // CameraX can turn the picture itself, but then CameraX 1.7.0 combines sensorToBufferTransformMatrix
+        // in the wrong order, and it only fits a sensor of the same size as the frame.
+        val turn = turnUpright(Size(width, height), imageInfo.rotationDegrees)
+        val sensorToFrame = Matrix(imageInfo.sensorToBufferTransformMatrix).apply { postConcat(turn) }
+        return CameraFrame(FrameTime(imageInfo.timestamp), toBitmap().turned(imageInfo.rotationDegrees), sensorToFrame)
+    }
+
+    /**
+     * Moves [box] from fractions of [frame] to fractions of the view that shows the picture.
+     * Null when the view does not show any of it, or no view shows the picture yet.
+     */
+    fun boxInView(frame: CameraFrame, box: BoundingBox): BoundingBox? {
+        val view = shownIn ?: return null
+        val sensorToView = view.sensorToViewTransform ?: return null
+        return box.moved(Size(frame.width, frame.height), frame.sensorToFrame, Size(view.width, view.height), sensorToView)
+    }
+
+    private inner class RotationListener : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY) analysis.targetRotation = displays.getDisplay(displayId).rotation
+        }
+
+        override fun onDisplayAdded(displayId: Int) = Unit
+
+        override fun onDisplayRemoved(displayId: Int) = Unit
     }
 
     /** Shows the picture in a new view, cropped to fill it. Give the view to [detachView] when it goes. */
@@ -71,6 +155,19 @@ class LiveCamera(private val context: Context) {
         preview.surfaceProvider = HiddenSurfaceProvider
     }
 }
+
+/** Enough for a model that takes 640 pixels, with little to copy. */
+private val FrameSize = Size(1280, 960)
+
+/** 4:3 is the shape of the whole sensor, so nothing is cut off. */
+private fun fullPicture(size: Size? = null) = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .apply {
+        if (size != null) {
+            setResolutionStrategy(ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+        }
+    }
+    .build()
 
 /** CameraX only reports an open camera once it has a surface to fill, so recovery needs one while no view is shown. */
 private val HiddenSurfaceProvider = Preview.SurfaceProvider { request ->

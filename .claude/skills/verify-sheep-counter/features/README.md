@@ -6,6 +6,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 
 - [Open the app](./open-the-app.md) covers first launch, leaving the app and coming back.
 - [Camera access and interruptions](./camera.md) covers refusal, rotation, the lock screen and Android closing the app.
+- [Detect objects](./detect-objects.md) covers the labelled boxes, live and on a clip.
 - [Correct the tally](./correct-the-tally.md) covers add one, subtract one and reset.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the tally for clips with a known answer.

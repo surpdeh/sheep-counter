@@ -46,3 +46,9 @@ app/src/testDebug/screenshots/TalliesEmpty-Sideways.png  # Drawn by ScreenTest, 
 app/src/testDebug/screenshots/TalliesEmpty-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/TalliesEmpty-Upright.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/TalliesEmpty-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingSpeed-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingSpeed-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingSpeed-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/CountingSpeed-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+detect/src/androidTest/assets/moving-objects.mp4  # Pans over the reference picture below, same licences
+testing/src/main/resources/reference/picture.jpg  # scripts/desktop-reference.py, from scikit-image: astronaut (NASA, public domain), chelsea and coffee (CC0)

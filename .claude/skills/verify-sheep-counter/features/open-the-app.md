@@ -24,7 +24,11 @@ drive wait "Counting point"
 sleep 10
 drive screenshot live
 drive key home
-adb shell dumpsys activity activities | grep ResumedActivity | tee "$OUT/after-home.txt"
+for attempt in {1..30}; do
+  adb shell dumpsys activity activities | grep ResumedActivity | tee "$OUT/after-home.txt"
+  if ! grep -q sheepcounter "$OUT/after-home.txt"; then break; fi
+  sleep 1
+done
 if grep sheepcounter "$OUT/after-home.txt"; then exit 1; fi
 adb shell am start -n io.github.surpdeh.sheepcounter/.app.MainActivity
 drive wait "Counting point"
@@ -39,6 +43,8 @@ drive stop
   changes between Android versions.
 - The first camera picture can take over 5 seconds on the emulator, and it has no name to wait for. That is why this
   block sleeps before each screenshot. Look at `live.png` and `back-again.png` for the picture itself.
+- Android takes a moment to leave the app after the home key, longer while the emulator's CPU runs the detector. That is
+  why the block looks again for up to 30 seconds.
 - To skip the dialog in another feature, run
   `adb shell pm grant io.github.surpdeh.sheepcounter android.permission.CAMERA` after `drive launch --fresh`, then
   `drive launch`.

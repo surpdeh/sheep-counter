@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apk-url: ${{ steps.apk.outputs.artifact-url }}
+      benchmark-url: ${{ steps.benchmark.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +63,7 @@ jobs:
       - name: Build, test and lint
         run: |
           unset ANDROID_HOME ANDROID_SDK_ROOT
-          ./gradlew assembleDebug testDebugUnitTest lintDebug --continue
+          ./gradlew assembleDebug :app:assembleBenchmark testDebugUnitTest lintDebug --continue
 
       - name: Check that the release app has no replay entry point
         run: |
@@ -93,6 +94,8 @@ jobs:
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           if [ -f "$apk" ]; then cp "$apk" "sheep-counter-${COMMIT::7}-debug.apk"; fi
+          benchmark=app/build/outputs/apk/benchmark/app-benchmark.apk
+          if [ -f "$benchmark" ]; then cp "$benchmark" "sheep-counter-${COMMIT::7}-benchmark.apk"; fi
 
       - name: Upload the APK
         id: apk
@@ -100,6 +103,17 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: sheep-counter-*-debug.apk
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload the benchmark APK
+        id: benchmark
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: sheep-counter-*-benchmark.apk
           archive: false
           if-no-files-found: ignore
           overwrite: true
@@ -123,11 +137,12 @@ jobs:
     timeout-minutes: 45
     env:
       API_LEVEL: 34
-      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back imagefile:${{ github.workspace }}/testing/src/main/resources/reference/picture.jpg
     outputs:
       screenshot-url: ${{ steps.screenshot.outputs.artifact-url }}
       recording-url: ${{ steps.recording.outputs.artifact-url }}
       replay-url: ${{ steps.replay.outputs.artifact-url }}
+      detection-url: ${{ steps.detection.outputs.artifact-url }}
       camera-url: ${{ steps.camera.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,7 +169,7 @@ jobs:
             /usr/local/lib/android/sdk/system-images/android-34
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-1
+          key: avd-${{ env.API_LEVEL }}-pixel_6-camera-3
 
       - name: Create the emulator snapshot
         if: steps.avd.outputs.cache-hit != 'true'
@@ -163,12 +178,15 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: echo "Snapshot created"
 
       - name: Test and launch on the emulator
+        timeout-minutes: 35
         env:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -176,6 +194,8 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           script: bash scripts/emulator-tests.sh build/evidence
@@ -208,6 +228,17 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: build/evidence/verify/replay-a-clip/level-2/replay.mp4
+          archive: false
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30
+
+      - name: Upload the detection recording
+        id: detection
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/evidence/verify/detect-objects/level-2/detection.mp4
           archive: false
           if-no-files-found: ignore
           overwrite: true
@@ -274,6 +305,8 @@ jobs:
           SCREENSHOT_URL: ${{ needs.emulator.outputs.screenshot-url }}
           RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
           REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
+          DETECTION_URL: ${{ needs.emulator.outputs.detection-url }}
+          BENCHMARK_URL: ${{ needs.build.outputs.benchmark-url }}
           CAMERA_URL: ${{ needs.emulator.outputs.camera-url }}
         run: |
           mkdir -p results

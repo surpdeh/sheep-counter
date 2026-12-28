@@ -6,7 +6,8 @@
 RESULTS_DIR holds JUnit XML files and the result.json files of the feature map
 (.claude/skills/verify-sheep-counter) at any depth. Everything else comes from the
 environment: BUILD_RESULT, EMULATOR_RESULT, COMMIT, RUN_URL, APK_URL,
-SCREENSHOT_URL, RECORDING_URL, REPLAY_URL and CAMERA_URL.
+SCREENSHOT_URL, RECORDING_URL, REPLAY_URL, DETECTION_URL, CAMERA_URL and
+BENCHMARK_URL.
 """
 
 import json
@@ -80,8 +81,10 @@ def report(results_dir, env):
         (env.get("SCREENSHOT_URL"), "Screenshot"),
         (env.get("RECORDING_URL"), "Launch recording"),
         (env.get("REPLAY_URL"), "Replay recording"),
+        (env.get("DETECTION_URL"), "Detection recording"),
         (env.get("CAMERA_URL"), "Camera recording"),
         (env.get("APK_URL"), "Debug APK"),
+        (env.get("BENCHMARK_URL"), "Benchmark APK"),
         (env.get("RUN_URL"), "Run log and reports"),
     ]
     lines += ["", " · ".join(f"[{label}]({url})" for url, label in links if url)]
