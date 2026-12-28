@@ -127,6 +127,7 @@ main { flex: 1; min-height: 0; }
 #view .target { pointer-events: all; cursor: move; }
 #view .corner { fill: #fff; stroke: #000; stroke-width: 1.5; pointer-events: none; }
 .bare .boxes { display: none; }
+#zoom { position: absolute; top: 8px; right: 8px; }
 
 #ask { padding: 8px 12px 0; min-height: 120px; }
 #steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; min-height: 56px; text-align: center; }
@@ -204,6 +205,7 @@ summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
           <g id="boxes" class="boxes"></g>
           <g id="handles" class="boxes"></g>
         </svg>
+        <button id="zoom"><span></span><kbd>Z</kbd></button>
         <div id="pictureNote"><span id="pictureText" role="status"></span><button id="pictureRetry">Try again</button></div>
       </div>
       <div id="ask"><h1 id="question" aria-live="polite"></h1><p id="hint" class="quiet"></p></div>
@@ -263,6 +265,7 @@ const WAIT = 10_000;
 const DOUBLE_TAP = 250;
 const MIN_SIDE = 4;
 const TARGET = 44;
+const CLOSE_LEAST = 160;
 const PRELOAD = 4;
 
 const GROUPS = {
@@ -373,6 +376,7 @@ let split = {};
 let position = 0;
 let editing = null;
 let drag = null;
+let wide = false;
 let shown = { id: null, at: 0 };
 const pictures = new Map();
 
@@ -548,6 +552,23 @@ function saveFix() {
 
 const tidy = box => box.map(side => Math.round(side * 10) / 10);
 
+function closeUp(sample) {
+  const box = decisionFor(sample)?.box ?? sample.box;
+  const all = [0, 1].map(side => Math.min(sample.box[side], box[side])).concat([2, 3].map(side => Math.max(sample.box[side], box[side])));
+  const longer = Math.max(all[2] - all[0], all[3] - all[1]);
+  const [x, y] = [0, 1].map(side => Math.max(longer, (CLOSE_LEAST - all[side + 2] + all[side]) / 2));
+  const [x1, y1, x2, y2] = sample.crop;
+  return [Math.max(x1, all[0] - x), Math.max(y1, all[1] - y), Math.min(x2, all[2] + x), Math.min(y2, all[3] + y)];
+}
+
+const visible = sample => wide ? sample.crop : closeUp(sample);
+
+function toggleZoom() {
+  drag = null;
+  wide = !wide;
+  render();
+}
+
 function moveBox(box, dx, dy) {
   const [x1, y1, x2, y2] = current().crop;
   const x = clamp(dx, x1 - box[0], x2 - box[2]);
@@ -647,8 +668,11 @@ function renderSample() {
   const { state, image } = pictures.get(sample.id);
   if (state === "ready" && shown.id !== sample.id) shown = { id: sample.id, at: performance.now() };
 
+  const [left, top, right, bottom] = visible(sample);
+  $("view").setAttribute("viewBox", `${left} ${top} ${right - left} ${bottom - top}`);
+  $("zoom").firstElementChild.textContent = wide ? "Zoom in" : "Show more";
+  $("zoom").hidden = state !== "ready" || sameBox(closeUp(sample), sample.crop);
   const [x1, y1, x2, y2] = sample.crop;
-  $("view").setAttribute("viewBox", `${x1} ${y1} ${x2 - x1} ${y2 - y1}`);
   $("view").toggleAttribute("hidden", state !== "ready");
   for (const [name, value] of Object.entries({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 })) {
     $("picture").setAttribute(name, value);
@@ -797,6 +821,7 @@ new ResizeObserver(() => { if (phase === "ready" && editing) drawHandles(); }).o
 $("wrong").onclick = () => answer("wrong");
 $("right").onclick = () => answer("right");
 $("fix").onclick = startFix;
+$("zoom").onclick = toggleZoom;
 $("cancelBox").onclick = cancelFix;
 $("saveBox").onclick = saveFix;
 $("back").onclick = $("endBack").onclick = () => go(position - 1);
@@ -808,7 +833,7 @@ $("exportText").onfocus = () => $("exportText").select();
 
 function fixKey(event) {
   if (event.key in ARROWS) {
-    const [x1, y1, x2, y2] = current().crop;
+    const [x1, y1, x2, y2] = visible(current());
     const step = Math.max(1, Math.round(Math.max(x2 - x1, y2 - y1) / 240));
     const [dx, dy] = ARROWS[event.key].map(direction => direction * step);
     return () => event.shiftKey ? moveCorner(editing, [2, 3], dx, dy) : moveBox(editing, dx, dy);
@@ -826,7 +851,8 @@ function reviewKey(event) {
 
 addEventListener("keydown", event => {
   if (phase !== "ready" || viewName() !== "review" || event.ctrlKey || event.metaKey || event.altKey) return;
-  const act = event.key.toLowerCase() === "h" ? () => showBoxes(true) : (editing ? fixKey : reviewKey)(event);
+  const anytime = { h: () => showBoxes(true), z: () => { if (!event.repeat && !$("zoom").hidden) toggleZoom(); } };
+  const act = anytime[event.key.toLowerCase()] ?? (editing ? fixKey : reviewKey)(event);
   if (!act) return;
   event.preventDefault();
   act();

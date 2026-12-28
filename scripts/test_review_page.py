@@ -5,6 +5,7 @@ import http.server
 import json
 import os
 import pathlib
+import re
 import shutil
 import tempfile
 import threading
@@ -246,7 +247,7 @@ class PageTest(unittest.TestCase):
         self.on("Sheep box 2 of 3")
         page.locator("#fix").click()
         self.drag((30, 120), (60, 140))
-        self.drag((200, 200), (-200, 230))
+        self.drag((120, 170), (-200, 200))
         page.wait_for_timeout(DOUBLE_TAP)
         page.locator("#saveBox").click()
         self.on("Sheep box 3 of 3")
@@ -287,6 +288,35 @@ class PageTest(unittest.TestCase):
         expect(page.locator("#saveBox")).to_be_disabled()
         self.press("ArrowRight")
         expect(page.locator("#saveBox")).to_be_enabled()
+
+    def view_box(self):
+        return [float(side) for side in self.page.locator("#view").get_attribute("viewBox").split()]
+
+    def test_the_picture_opens_close_up_and_can_show_more(self):
+        batch = small_batch()
+        batch["samples"][1]["crop"] = [0, 0, 3000, 2000]
+        write_bundle(self.root / "wide-crop", batch)
+        for device in (DESKTOP, PHONE):
+            with self.subTest(device["viewport"]):
+                page = self.open(device, "wide-crop")
+                zoom = page.locator("#zoom")
+                self.on("Sheep box 1 of 3")
+                self.assertEqual(self.view_box(), [400, 200, 1200, 1100])
+                page.locator("#fix").click()
+                expect(zoom).to_have_text(re.compile("Show more"))
+                zoom.click()
+                self.assertEqual(self.view_box(), [0, 0, 3000, 2000])
+                self.drag((1200, 900), (2600, 1000))
+                self.press("z")
+                self.assertEqual(self.view_box(), [400, 200, 1200, 1100])
+                self.press("z")
+                page.wait_for_timeout(DOUBLE_TAP)
+                page.locator("#saveBox").click()
+                self.on("Sheep box 2 of 3")
+                self.assert_box("p001", [800, 600, 2600, 1000], within=6)
+                self.press("ArrowLeft", "z")
+                self.on("Sheep box 1 of 3")
+                self.assertEqual(self.view_box(), [0, 0, 3000, 2000])
 
     def test_holding_the_picture_or_h_hides_the_boxes(self):
         page = self.open()
