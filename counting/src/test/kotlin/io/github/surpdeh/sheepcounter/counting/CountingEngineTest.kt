@@ -8,9 +8,10 @@ class CountingEngineTest {
     private val engine = CountingEngine()
     private val events = mutableListOf<CountEvent>()
 
-    private class SquareFrame(override val time: FrameTime) : Frame {
+    private var height = 1000
+
+    private class BlankFrame(override val time: FrameTime, override val height: Int) : Frame {
         override val width = 1000
-        override val height = 1000
     }
 
     private fun animal(x: Double, y: Double = .5) =
@@ -21,7 +22,7 @@ class CountingEngineTest {
         val ticks = Math.round(seconds.start * 20)..Math.round(seconds.endInclusive * 20)
         return ticks.map { tick ->
             val animals = place.mapIndexedNotNull { index, x -> x(tick / 20.0)?.let { animal(it, y = .4 + .2 * index) } }
-            engine.update(SquareFrame(FrameTime(tick * 50_000_000)), animals).also { events += it.events }
+            engine.update(BlankFrame(FrameTime(tick * 50_000_000), height), animals).also { events += it.events }
         }.last()
     }
 
@@ -82,6 +83,20 @@ class CountingEngineTest {
         val lost = events.filterIsInstance<Unresolved>().single()
         assertEquals(1 to FrameTime(1_000_000_000), lost.trackId to lost.lastSeen)
         assertEquals(3.0, lost.time.nanos / 1e9, .06)
+    }
+
+    @Test
+    fun `an animal lost before the line is reported when it was fast enough to be out of the frame by now`() {
+        film(0.0..4.0, { (.2 + .4 * it).takeIf { x -> x < .45 } }, { (.1 + .3 * it).takeIf { x -> x < 1 } })
+        assertEquals(listOf(1), events.filterIsInstance<Unresolved>().map { it.trackId })
+    }
+
+    @Test
+    fun `turning the phone keeps the line and the tally`() {
+        film(0.0..2.0, { .2 + .3 * it })
+        height = 2000
+        val upright = film(2.05..5.0, { null }, { .1 + .3 * (it - 2) })
+        assertEquals(2 to 0f, upright.tally to upright.travelDegrees!!)
     }
 
     @Test

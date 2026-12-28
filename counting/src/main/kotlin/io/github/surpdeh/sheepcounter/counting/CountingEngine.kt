@@ -35,7 +35,7 @@ data class CountingConfig(
 /** The state of the count at one frame. */
 data class CountedFrame(
     val tracks: List<Track>,
-    /** The animals that the tally includes: they went over the line, and have not come back. */
+    /** The animals that the tally includes: they went forward over the line, and have not come back. */
     val countedTracks: Set<Int>,
     /**
      * The direction of travel in the picture, clockwise from right, or null while it is unknown. The line is at right
@@ -46,7 +46,7 @@ data class CountedFrame(
     val isLocked: Boolean,
     /** Forward crossings minus backward crossings, so it can be negative. */
     val tally: Int,
-    /** What was found in this frame, usually nothing. */
+    /** What this frame settled, usually nothing. The frame that locks the line also reports earlier crossings. */
     val events: List<CountEvent>,
 )
 
@@ -147,11 +147,10 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
         /** With a line, only the last sighting that was clear of it. */
         private val sightings = ArrayDeque<Sighting>()
 
-        /** When it was given up, if that was inside the frame. */
+        /** See [Tracker.lost]. */
         private var lostAt: FrameTime? = null
         private var side: Direction? = null
 
-        /** Forward crossings minus backward crossings. */
         var net = 0
             private set
 
@@ -214,7 +213,7 @@ class CountingEngine(private val config: CountingConfig = CountingConfig()) {
      * from the axis that they share, and only the choice of its forward end follows from the average.
      */
     private inner class Travel {
-        /** How far the animals walked, in body lengths. */
+        /** In body lengths, weighted towards the counting point and the present. */
         private var walked = 0.0
 
         /** The average direction, times [walked]. */

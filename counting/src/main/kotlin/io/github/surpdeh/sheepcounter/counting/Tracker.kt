@@ -70,7 +70,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
     private var lastTime: FrameTime? = null
     private var nextId = 1
 
-    /** The tracks that the last update gave up on because they were hidden for too long, and not because they left the frame. */
+    /** The tracks that the last update gave up on although they were last seen clear of the frame's edges. */
     var lost = emptySet<Int>()
         private set
 
@@ -92,7 +92,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
 
         tracks.forEach { it.endFrame() }
         val (alive, ended) = tracks.partition { it.isAlive }
-        lost = ended.filter { it.motion.isInFrame }.mapNotNullTo(mutableSetOf()) { it.id }
+        lost = ended.filterNot { it.wasAtEdge }.mapNotNullTo(mutableSetOf()) { it.id }
         tracks = alive + new.map { MovingTrack(it, time) }
         return tracks.mapNotNull { it.snapshot() }
     }
@@ -125,6 +125,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         private var lastSeen = time
         private var lastBox = first.box
         private var seenBox: BoundingBox? = first.box
+        private var lastSeenBox = first.box
         private var secondsHidden = 0.0
         private var framesSeen = 1
         var id: Int? = null
@@ -148,6 +149,7 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
             this.motion = motion
             lastBox = motion.box
             seenBox = detection.box
+            lastSeenBox = detection.box
             sight = Sight.SEEN
             lastSeen = time
             secondsHidden = 0.0
@@ -161,6 +163,9 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
             sight = Sight.HIDDEN
             seenBox = null
         }
+
+        val wasAtEdge: Boolean
+            get() = with(lastSeenBox) { minOf(left, top) < EDGE || maxOf(right, bottom) > 1 - EDGE }
 
         val isAlive: Boolean
             get() = when {
@@ -284,5 +289,8 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
     private companion object {
         /** A thousandth of the frame. It keeps an empty box from dividing by zero. */
         const val SMALLEST_SIZE = 1e-3
+
+        /** A box this close to the edge of the frame may belong to an animal that is walking out. */
+        const val EDGE = 0.01f
     }
 }
