@@ -20,6 +20,7 @@ bash scripts/launch-smoke.sh                              # needs a phone or emu
 bash scripts/live-emulator.sh check                       # private emulator on Roger's machine, see docs/live-emulator.md
 bash scripts/replay.sh generate build/clips               # synthetic clips with known tallies
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
+bash scripts/replay.sh run --mobs 1 2 3                   # count made-up mobs of a hundred
 bash scripts/replay.sh track build/clips/*.mp4             # follow each animal, print JSON
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app

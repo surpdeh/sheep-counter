@@ -70,6 +70,10 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
     private var lastTime: FrameTime? = null
     private var nextId = 1
 
+    /** The tracks that the last update gave up on because they were hidden for too long, and not because they left the frame. */
+    var lost = emptySet<Int>()
+        private set
+
     /**
      * Returns every confirmed track, in the order of their numbers. A track that is missing from the next result has
      * ended. Frame times strictly increase.
@@ -87,7 +91,9 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         val new = match(tracks.filter { it.isExpected }, unexpected, time, config.turnReach) { it.turned(seconds) }
 
         tracks.forEach { it.endFrame() }
-        tracks = tracks.filter { it.isAlive } + new.map { MovingTrack(it, time) }
+        val (alive, ended) = tracks.partition { it.isAlive }
+        lost = ended.filter { it.motion.isInFrame }.mapNotNullTo(mutableSetOf()) { it.id }
+        tracks = alive + new.map { MovingTrack(it, time) }
         return tracks.mapNotNull { it.snapshot() }
     }
 
@@ -121,7 +127,8 @@ class Tracker(private val config: TrackerConfig = TrackerConfig()) {
         private var seenBox: BoundingBox? = first.box
         private var secondsHidden = 0.0
         private var framesSeen = 1
-        private var id: Int? = null
+        var id: Int? = null
+            private set
         private val labels = linkedMapOf(first.label to 1)
 
         /** It was seen in the last frame, and not yet in this one. */

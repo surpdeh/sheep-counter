@@ -34,4 +34,4 @@ drive stop
 ## Gotchas
 
 - The names of the buttons are "Add one" and "Subtract one", not the "+1" and "−1" that they show.
-- Nothing is counted automatically yet (#12), so every number here comes from a correction.
+- The live screen does not count automatically yet (#13), so every number here comes from a correction.

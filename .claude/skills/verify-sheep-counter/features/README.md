@@ -10,7 +10,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 - [Track animals](./track-animals.md) covers one number for each animal, also when it is hidden for a moment.
 - [Correct the tally](./correct-the-tally.md) covers add one, subtract one and reset.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
-- [Count a clip](./count-a-clip.md) covers the tally for clips with a known answer.
+- [Count a clip](./count-a-clip.md) covers the counting line and the tally for clips with a known answer.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.
 
 ## Shape of a feature file
