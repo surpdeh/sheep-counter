@@ -178,3 +178,15 @@ object SyntheticMobs {
 
     private fun Random.gaussian() = sqrt(-2 * ln(1 - nextDouble())) * cos(2 * PI * nextDouble())
 }
+
+/** Animals that passed the middle of the frame to the right, minus those that passed it to the left. */
+fun List<SceneFrame>.trueTally(): Int {
+    val sideOf = mutableMapOf<Int, Int>()
+    var tally = 0
+    for ((animal, box) in flatMap { it.animals.entries }) {
+        val side = if (box.left > .5f) 1 else if (box.right < .5f) -1 else continue
+        val before = sideOf.put(animal, side)
+        if (before != null && before != side) tally += side
+    }
+    return tally
+}

@@ -17,7 +17,7 @@ Users of the release app never see it.
 ```sh level-2
 bash scripts/replay-on-device.sh capture/src/androidTest/assets/dropped-frames.mp4 "$OUT"
 grep "Boxes seen on screen: blue red yellow" "$OUT/replay.txt"
-drive wait "Replay of dropped-frames.mp4 finished: 113 frames, found nothing, 0 tracks"
+drive wait "Replay of dropped-frames.mp4 finished: 113 frames, found nothing, 0 tracks, tally 0"
 drive screenshot finished
 ```
 
@@ -29,5 +29,5 @@ drive screenshot finished
 - `replay-on-device.sh` makes its own recording, `replay.mp4`. Do not run `drive record` at the same time.
 - `found nothing` is right for this clip. The detector knows animals and objects, not coloured boxes. The boxes on
   screen come from the clip. [Detect objects](./detect-objects.md) has a clip with real objects.
-- The replay shows the clip only. It does not count yet, so it proves nothing about the tally.
+- The tally stays at 0 for this clip, because the detector finds nothing. [Count a clip](./count-a-clip.md) has a clip that is counted.
 - Give it no real sheep video on GitHub Actions. The evidence there is public.

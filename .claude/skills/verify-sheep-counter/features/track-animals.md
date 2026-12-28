@@ -1,7 +1,7 @@
 # Track animals
 
 Each animal keeps one number for as long as it is in view, also when it is hidden for up to two seconds. Users do not see
-the numbers. The tally will need them to count each animal once (#12).
+the numbers. The counting engine needs them to count each animal once.
 
 ## Sub-features
 
@@ -43,7 +43,7 @@ PY
 ```sh level-2
 bash scripts/replay-on-device.sh detect/src/androidTest/assets/moving-objects.mp4 "$OUT"
 grep "found cat, .*cup.*person" "$OUT/replay.txt"
-tracks="$(sed -nE 's/.*, ([0-9]+) tracks$/\1/p' "$OUT/replay.txt")"
+tracks="$(sed -nE 's/.*, ([0-9]+) tracks, .*/\1/p' "$OUT/replay.txt")"
 [ "$tracks" -ge 4 ]
 [ "$tracks" -le 15 ]
 ```

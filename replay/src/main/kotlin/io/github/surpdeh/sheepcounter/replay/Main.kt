@@ -9,6 +9,7 @@ import kotlinx.serialization.encodeToString
 private const val USAGE = """usage:
   replay.sh generate <folder>                     write each synthetic clip as .mp4 and .json
   replay.sh run [--real-time] <clip.mp4|.json>... count clips and print the result as JSON
+  replay.sh run --mobs [seed]...                  the same for made-up mobs of a hundred animals
   replay.sh track <clip.mp4|.json>...             follow each animal and print the result as JSON
   replay.sh track --mobs [seed]...                the same for made-up mobs of a hundred animals"""
 
@@ -17,6 +18,7 @@ fun main(arguments: Array<String>) {
     when (arguments.firstOrNull()) {
         "generate" -> generate(File(rest.singleOrNull() ?: fail()))
         "run" -> {
+            if (rest.firstOrNull() == "--mobs") return println(json.encodeToString(countMobs(seeds(rest.drop(1)))))
             val (flags, inputs) = rest.partition { it.startsWith("--") }
             if (inputs.isEmpty() || flags.any { it != "--real-time" }) fail()
             val pace = if (flags.isEmpty()) Pace.AS_FAST_AS_POSSIBLE else Pace.REAL_TIME
@@ -25,7 +27,7 @@ fun main(arguments: Array<String>) {
         "track" -> {
             val reports = when {
                 rest.isEmpty() -> fail()
-                rest[0] == "--mobs" -> trackMobs(rest.drop(1).map { it.toIntOrNull() ?: fail() }.ifEmpty { listOf(1) })
+                rest[0] == "--mobs" -> trackMobs(seeds(rest.drop(1)))
                 else -> rest.map { track(File(it)) }
             }
             println(json.encodeToString(reports))
@@ -33,6 +35,8 @@ fun main(arguments: Array<String>) {
         else -> fail()
     }
 }
+
+private fun seeds(arguments: List<String>) = arguments.map { it.toIntOrNull() ?: fail() }.ifEmpty { listOf(1) }
 
 private fun generate(folder: File) {
     folder.mkdirs()

@@ -33,7 +33,16 @@ class BoxListReplayTest {
         assertEquals(5_960_000_000, report.lastFrameNanos)
         assertEquals(1, report.expectedTally)
         assertEquals(1, report.tally)
-        assertEquals(listOf("forward", "backward", "forward"), report.events.map { it.direction })
+        assertEquals(listOf("forward", "backward", "forward"), report.events.filterIsInstance<CrossingEvent>().map { it.direction })
+        assertEquals(1, report.events.count { it is LineLockedEvent })
+    }
+
+    @Test
+    fun aMobIsCountedAgainstItsTrueTally() {
+        val (gate, twoWay) = countMobs(listOf(1))
+        assertEquals("gate mob, seed 1" to 100, gate.input to gate.expectedTally)
+        assertEquals("two-way mob, seed 1", twoWay.input)
+        assertEquals(1, twoWay.events.count { it is LineLockedEvent })
     }
 
     @Test

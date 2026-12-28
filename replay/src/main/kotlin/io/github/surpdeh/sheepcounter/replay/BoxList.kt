@@ -11,6 +11,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class BoxList(
     val clip: String,
+    /** The size of the picture. The boxes are in fractions of it. */
+    val width: Int,
+    val height: Int,
     val expectedTally: Int? = null,
     val trueCrossings: List<CrossingRecord> = emptyList(),
     val frames: List<BoxFrame>,
@@ -46,6 +49,8 @@ data class Box(
 
 fun SyntheticClip.toBoxList() = BoxList(
     clip = name,
+    width = SyntheticClip.WIDTH,
+    height = SyntheticClip.HEIGHT,
     expectedTally = expectedTally,
     trueCrossings = trueCrossings().map(::CrossingRecord),
     frames = scene.map { frame -> BoxFrame(frame.time.nanos, frame.detections.zip(frame.animals.keys, ::Box)) },

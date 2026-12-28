@@ -1,6 +1,6 @@
 # Detect objects
 
-Every object that the camera sees gets a box and a label, live. Nothing is counted yet (#12).
+Every object that the camera sees gets a box and a label, live. The live screen does not count them yet (#13).
 
 ## Sub-features
 

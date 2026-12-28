@@ -27,19 +27,21 @@ import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
 import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
 import io.github.surpdeh.sheepcounter.capture.BitmapFrame
 import io.github.surpdeh.sheepcounter.capture.VideoFileFrameSource
+import io.github.surpdeh.sheepcounter.counting.CountedFrame
+import io.github.surpdeh.sheepcounter.counting.CountingEngine
 import io.github.surpdeh.sheepcounter.counting.Pace
-import io.github.surpdeh.sheepcounter.counting.Tracker
 import io.github.surpdeh.sheepcounter.detect.YoloDetector
 
 /**
- * Shows a video file in place of the camera, with a numbered box around each object. Only debug builds have it.
+ * Counts a video file in place of the camera. It shows a numbered box around each object, the counting line and the tally.
+ * Only debug builds have it.
  *
  * Start it with `scripts/replay-on-device.sh`. Intent extras: `clip` is a file name in the
  * app's private files folder, and `fast` turns off real-time pacing.
  */
 class ReplayActivity : ComponentActivity() {
     private var frame by mutableStateOf<BitmapFrame?>(null)
-    private var objects by mutableStateOf(emptyList<ObjectMark>())
+    private var count by mutableStateOf<CountedFrame?>(null)
     private var status by mutableStateOf("")
     private var detector: YoloDetector? = null
     private var source: VideoFileFrameSource? = null
@@ -50,7 +52,7 @@ class ReplayActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SheepCounterTheme {
-                ReplayScreen(frame, objects, status)
+                ReplayScreen(frame, count, status)
             }
         }
     }
@@ -59,23 +61,25 @@ class ReplayActivity : ComponentActivity() {
         super.onStart()
         val name = intent.getStringExtra("clip").orEmpty()
         val pace = if (intent.getBooleanExtra("fast", false)) Pace.AS_FAST_AS_POSSIBLE else Pace.REAL_TIME
+        count = null
         var frames = 0
         val labels = sortedSetOf<String>()
         var tracks = 0
-        val tracker = Tracker()
+        val engine = CountingEngine()
         source = VideoFileFrameSource(filesDir.resolve(name), pace) { error ->
             val found = labels.joinToString().ifEmpty { "nothing" }
-            report(if (error == null) "Replay of $name finished: $frames frames, found $found, $tracks tracks" else "Replay of $name failed: $error")
+            report(if (error == null) "Replay of $name finished: $frames frames, found $found, $tracks tracks, tally ${count?.tally ?: 0}" else "Replay of $name failed: $error")
         }.also { source ->
             source.start {
                 val open = detector ?: YoloDetector.open(this).also { opened -> detector = opened }
-                val seen = tracker.update(it.time, open.detect(it)).filterNot { track -> track.isHidden }
-                objects = seen.mapNotNull { track -> track.seenBox?.let { box -> track.mark(box, isNumbered = true) } }
+                val counted = engine.update(it, open.detect(it))
+                val seen = counted.tracks.filterNot { track -> track.isHidden }
                 seen.mapTo(labels) { track -> track.label }
                 tracks = maxOf(tracks, seen.maxOfOrNull { track -> track.id } ?: 0)
+                count = counted
                 frames++
                 frame = it
-                status = "$name  frame $frames  %.2f s".format(it.time.nanos / 1e9)
+                status = "Tally ${counted.tally}  $name  frame $frames  %.2f s".format(it.time.nanos / 1e9)
             }
         }
     }
@@ -95,13 +99,13 @@ class ReplayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReplayScreen(frame: BitmapFrame?, objects: List<ObjectMark>, status: String) {
+private fun ReplayScreen(frame: BitmapFrame?, count: CountedFrame?, status: String) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Box(contentAlignment = Alignment.Center) {
             if (frame != null) {
                 Box(Modifier.aspectRatio(frame.width.toFloat() / frame.height)) {
                     Image(frame.bitmap.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize())
-                    CountingOverlay(objects, travelDegrees = null)
+                    CountingOverlay(count?.marks().orEmpty(), count?.travelDegrees)
                 }
             }
             Text(
@@ -110,4 +114,8 @@ private fun ReplayScreen(frame: BitmapFrame?, objects: List<ObjectMark>, status:
             )
         }
     }
+}
+
+private fun CountedFrame.marks(): List<ObjectMark> = tracks.mapNotNull { track ->
+    track.seenBox?.let { track.mark(it, isNumbered = true).copy(isCounted = track.id in countedTracks) }
 }
