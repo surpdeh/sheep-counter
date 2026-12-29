@@ -150,7 +150,8 @@ drive screenshot sent-after-cut
   `scripts/check-release.sh` checks. Without the file, a debug app sends to the real service and makes a real issue.
 - `adb reverse` works in airplane mode, so only Android's wait for Wi-Fi holds the report back.
 - **Send feedback** is also the title, so the block taps the last one.
-- Android waits 30 seconds or longer before it tries again after the cut.
+- After the cut the app tries again in the same job, after 5 and 30 seconds. When those fail too, Android decides when the job
+  runs again, which took over 4 minutes on the emulator. Opening the app tries at once. `FeedbackTest` checks both.
 - `am kill` closes the app as Android does to save memory. `am force-stop` also drops its jobs. The app then schedules them
   again when it opens, which `FeedbackTest` checks.
 - `drive` cannot see why a button is disabled. `CountingActionsTest` checks that text.

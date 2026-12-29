@@ -11,7 +11,11 @@ import kotlinx.coroutines.flow.update
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The app's `Application`. Android starts [FeedbackJob] without a screen, and both must share one [Feedback]. */
 interface FeedbackOwner {
@@ -24,7 +28,11 @@ interface FeedbackOwner {
  * The database work runs right on the calling thread, as the rows are few and small. On a full phone it can throw an
  * [SQLiteException], and nothing has changed then.
  */
-class Feedback(private val context: Context) {
+class Feedback(
+    private val context: Context,
+    /** Waits before each new try in the same job. Android can take many minutes to run a failed job again. */
+    private val pauses: List<Duration> = listOf(5.seconds, 30.seconds),
+) {
     private val outbox = Outbox(context)
     private val jobs = FeedbackJobs(context)
     private val videos = VideosToSend(context.filesDir.resolve("feedback-videos"))
@@ -82,11 +90,11 @@ class Feedback(private val context: Context) {
     }
 
     /**
-     * Gives each waiting report a job that has the right network. Android drops jobs when the user stops the app, so call
-     * this whenever the app opens. The app must be on screen.
+     * Gives each waiting report a new job, so that it goes at once when the right network is there. Android drops jobs when
+     * the user stops the app, and holds back those that failed, so call this whenever the app opens. The app must be on screen.
      */
     fun schedule() {
-        jobs.schedule(reports.value.filter { it.state == ReportState.Waiting }, usesMobileData.value)
+        jobs.schedule(reports.value.filter { it.state == ReportState.Waiting }, sending.value, usesMobileData.value)
     }
 
     /**
@@ -98,7 +106,7 @@ class Feedback(private val context: Context) {
         worker.execute {
             sendingIds.update { it + id }
             val needsAnotherRun = try {
-                run.send()
+                run.sendWithRetries()
             } finally {
                 sendingIds.update { it - id }
             }
@@ -109,15 +117,23 @@ class Feedback(private val context: Context) {
 
     /** One run of a job. */
     internal inner class FeedbackRun(private val id: Long, private val connect: (URL) -> HttpURLConnection) {
-        @Volatile
-        var isStopped = false
-            private set
+        private val stopped = CountDownLatch(1)
+
+        val isStopped get() = stopped.count == 0L
 
         @Volatile
         private var sender: ReportSender? = null
 
         /** Returns whether the report still has to be sent. */
-        fun send(): Boolean = try {
+        fun sendWithRetries(): Boolean {
+            for (pause in pauses) {
+                if (!send()) return false
+                if (stopped.await(pause.inWholeMilliseconds, TimeUnit.MILLISECONDS)) return true
+            }
+            return send()
+        }
+
+        private fun send(): Boolean = try {
             val report = outbox.find(id)
             if (report?.state == ReportState.Waiting) send(report) else false
         } catch (e: SQLiteException) {
@@ -134,7 +150,7 @@ class Feedback(private val context: Context) {
         }
 
         fun stop() {
-            isStopped = true
+            stopped.countDown()
             sender?.stop()
         }
     }

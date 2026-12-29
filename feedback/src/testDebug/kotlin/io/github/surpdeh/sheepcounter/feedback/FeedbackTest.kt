@@ -21,6 +21,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 @RunWith(RobolectricTestRunner::class)
 class FeedbackTest {
@@ -30,7 +32,7 @@ class FeedbackTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val scheduler = application.getSystemService(JobScheduler::class.java)
     private val video = application.filesDir.resolve("sheep.mp4")
-    private var feedback = Feedback(application)
+    private var feedback = Feedback(application, pauses = emptyList())
 
     private val states get() = feedback.reports.value.map { it.state }
     private val jobs get() = scheduler.allPendingJobs.sortedBy { it.id }
@@ -62,7 +64,7 @@ class FeedbackTest {
         assertTrue(runJob())
         val waiting = feedback.reports.value
 
-        feedback = Feedback(application)
+        feedback = Feedback(application, pauses = emptyList())
         assertEquals(waiting, feedback.reports.value)
         assertEquals(listOf(ReportState.Waiting), states)
         assertFalse(runJob())
@@ -107,14 +109,55 @@ class FeedbackTest {
     }
 
     @Test
-    fun openingTheAppBringsBackOnlyLostJobs() {
+    fun openingTheAppGivesNewJobsToAllThatWaitButNotToOneOnItsWay() {
         repeat(3) { send() }
         runJob(1)
         scheduler.cancel(2)
-        val kept = jobs.single()
+        val held = jobs.single()
         feedback.schedule()
         assertEquals(listOf(2, 3), jobs.map { it.id })
-        assertTrue("The job that waited was replaced", jobs.last() === kept)
+        assertTrue("The job that Android held back was kept", jobs.last() !== held)
+
+        service.failNext("open", Fault.Hangs)
+        val before = jobs
+        val requests = service.requests.size
+        val run = feedback.run(2, { it.openConnection() as HttpURLConnection }) {}
+        await { service.requests.size > requests }
+        feedback.schedule()
+        assertTrue("The upload was begun again", jobs.first() === before.first())
+        run.stop()
+    }
+
+    @Test
+    fun droppedUploadGoesAgainInTheSameJob() {
+        feedback = Feedback(application, pauses = listOf(10.milliseconds, 10.milliseconds))
+        send()
+        repeat(2) { service.failNext("upload", Fault.DropsHalfWay) }
+        assertFalse(runJob())
+        assertEquals(listOf(sent), states)
+        assertEquals(1, service.issues.size)
+    }
+
+    @Test
+    fun jobEndsAfterItsLastTry() {
+        feedback = Feedback(application, pauses = listOf(10.milliseconds))
+        send()
+        repeat(2) { service.failNext("open", Fault.Status(500)) }
+        assertTrue(runJob())
+        assertEquals(listOf("open", "open"), service.requests)
+        assertEquals(listOf(ReportState.Waiting), states)
+    }
+
+    @Test
+    fun stopEndsThePauseAtOnce() {
+        feedback = Feedback(application, pauses = listOf(1.hours))
+        send()
+        service.failNext("open", Fault.Status(500))
+        val run = feedback.run(1, { it.openConnection() as HttpURLConnection }) { error("A stopped job must not end itself") }
+        await { service.requests.isNotEmpty() }
+        run.stop()
+        await { feedback.sending.value.isEmpty() }
+        assertEquals(listOf("open"), service.requests)
     }
 
     @Test

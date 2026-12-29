@@ -63,11 +63,11 @@ class FeedbackJob : JobService() {
 internal class FeedbackJobs(private val context: Context) {
     private val scheduler = context.getSystemService(JobScheduler::class.java)
 
-    /** Leaves a job alone that already waits for the right network, because a new one would begin its upload again. */
-    fun schedule(waiting: List<Report>, usesMobileData: Boolean) {
+    /** Leaves the jobs of reports in [sending] alone when they use the right network, because a new one would begin the upload again. */
+    fun schedule(waiting: List<Report>, sending: Set<Long>, usesMobileData: Boolean) {
         val jobs = scheduler.allPendingJobs.associateBy { it.id }
         for (report in waiting) {
-            if (jobs[report.id.toInt()]?.usesMobileData == usesMobileData) continue
+            if (report.id in sending && jobs[report.id.toInt()]?.usesMobileData == usesMobileData) continue
             // Android can refuse a job of this kind, such as when the app has just left the screen.
             val isScheduled = scheduler.schedule(job(report, usesMobileData, isUserInitiated = true)) == JobScheduler.RESULT_SUCCESS ||
                 scheduler.schedule(job(report, usesMobileData, isUserInitiated = false)) == JobScheduler.RESULT_SUCCESS
