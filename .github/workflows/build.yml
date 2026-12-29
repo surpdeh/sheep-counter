@@ -134,7 +134,7 @@ jobs:
 
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       API_LEVEL: 34
       EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back imagefile:${{ github.workspace }}/testing/src/main/resources/reference/picture.jpg
@@ -154,6 +154,9 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+
+      - name: Install ffmpeg to check the recorded videos
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Enable KVM
         run: |
@@ -186,7 +189,7 @@ jobs:
           script: echo "Snapshot created"
 
       - name: Test and launch on the emulator
-        timeout-minutes: 35
+        timeout-minutes: 50
         env:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

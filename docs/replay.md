@@ -28,6 +28,8 @@ its true tally. `run` counts with the app's tracker and counting engine, and pri
 With `--mobs` it counts the made-up mobs that are described below. In a two-way mob the first animals decide which way is
 forward, so the tally can have the opposite sign of `expectedTally`.
 
+To count one of the app's own recordings again, use [`replay.sh recount`](recording.md#count-a-recording-again).
+
 ## Check the tracker
 
 ```

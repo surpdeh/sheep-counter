@@ -1,5 +1,6 @@
 package io.github.surpdeh.sheepcounter.counting
 
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -25,6 +26,7 @@ data class Track(
 }
 
 /** A box length is the track's own box width across the frame, and its own box height down the frame. */
+@Serializable
 data class TrackerConfig(
     /** The confidence that a detection needs to start a track, or to find a hidden one again. */
     val strongConfidence: Float = 0.25f,

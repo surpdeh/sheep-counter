@@ -40,14 +40,15 @@ Each pull request has a **Benchmark APK** link. It installs beside the app as "S
 
 1. Unplug the phone, and close other apps.
 2. Open Sheep benchmark, allow the camera, and stand the phone up with a view of some objects.
-3. Tap **Start**. Leave it alone for 10 to 15 minutes.
+3. Tap **Start**. Leave it alone for 20 to 35 minutes.
 4. Tap **Share the result**.
 
 It first times the tracker on a made-up mob, with about 110 objects in each frame. The result is `tracker`, where
 `medianMs` and `slowest5PercentMs` should be under 5.
 
 It then waits up to 5 minutes for the phone to cool, compares the model with the desktop, then runs it for 10 minutes on the
-GPU, or on the CPU if the GPU cannot run it.
+GPU, or on the CPU if the GPU cannot run it. Then it does the same while recording video, which shows what recording costs. That
+run's `setup` ends in `recording`. The video is deleted.
 In the result, `heat` is Android's thermal status, where 0 is none and 3 is severe.
 
 ## Results on the Galaxy S22 Ultra

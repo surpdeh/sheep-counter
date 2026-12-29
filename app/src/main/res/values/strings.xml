@@ -20,6 +20,13 @@
 
     <string name="counting_point">Counting point</string>
     <string name="recording_time">Recording %1$s</string>
+    <string name="recording_saved">Recording saved</string>
+    <string name="recording_saved_storage_full">Recording stopped and saved. The phone is nearly full.</string>
+    <string name="recording_saved_too_hot">Recording stopped and saved. The phone is too hot.</string>
+    <string name="recording_saved_early">Recording stopped early. The part until then is saved.</string>
+    <string name="recording_no_space">Not enough space to record</string>
+    <string name="recording_too_hot">The phone is too hot to record</string>
+    <string name="recording_failed">Could not record</string>
     <string name="detection_speed">%1$d frames a second, %2$d ms on the %3$s. Heat: %4$s</string>
     <string name="heat_none">none</string>
     <string name="heat_light">light</string>

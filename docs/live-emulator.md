@@ -2,7 +2,8 @@
 
 A private Android emulator on a Linux machine, for agents running on that same
 machine. It is the same virtual device as the emulator job on GitHub Actions:
-Android 14 (API 34) on a Pixel 6 profile, with no window.
+Android 14 (API 34) on a Pixel 6 profile, with no window. Its back camera
+shows the same still picture, `testing/src/main/resources/reference/picture.jpg`.
 
 ## What Roger does
 

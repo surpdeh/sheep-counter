@@ -32,6 +32,8 @@ import io.github.surpdeh.sheepcounter.app.ui.ObjectMark
 import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
 import io.github.surpdeh.sheepcounter.capture.CameraHealth
 import io.github.surpdeh.sheepcounter.capture.LiveCamera
+import io.github.surpdeh.sheepcounter.capture.VideoListener
+import io.github.surpdeh.sheepcounter.counting.FrameTime
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -45,7 +47,7 @@ private sealed interface Step {
 class BenchmarkActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var camera: LiveCamera
-    private var step by mutableStateOf<Step>(Step.Ready("Takes 10 to 15 minutes. Keep this app open, and the phone unplugged and still."))
+    private var step by mutableStateOf<Step>(Step.Ready("Takes 20 to 35 minutes, and 500 MB of space for a while. Keep this app open, and the phone unplugged and still."))
     private var marks by mutableStateOf(emptyList<ObjectMark>())
     private var hasCamera by mutableStateOf(true)
     private var benchmark: Benchmark? = null
@@ -64,6 +66,7 @@ class BenchmarkActivity : ComponentActivity() {
         benchmark = Benchmark(
             this,
             onProgress = { show { step = Step.Running(it) } },
+            onRecord = { start -> show { if (start) record(benchmark) else camera.stopVideo() } },
             onDone = { result ->
                 val end = try {
                     Step.Finished(save(result))
@@ -83,10 +86,25 @@ class BenchmarkActivity : ComponentActivity() {
         }
     }
 
+    private fun record(benchmark: Benchmark) {
+        val file = cacheDir.resolve("benchmark.mp4")
+        val listener = object : VideoListener {
+            override fun onStarted(firstFrame: FrameTime) = Unit
+
+            override fun onEnded(error: Exception?) {
+                file.delete()
+                // Too late to matter when the run is over.
+                if (!worker.isShutdown) worker.execute { benchmark.recordingFailed(error) }
+            }
+        }
+        camera.startVideo(file, listener)
+    }
+
     override fun onStop() {
         super.onStop()
         if (step is Step.Running) {
             camera.stop()
+            camera.stopVideo()
             benchmark?.let { worker.execute(it::close) }
             benchmark = null
             marks = emptyList()

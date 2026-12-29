@@ -1,7 +1,10 @@
 package io.github.surpdeh.sheepcounter.replay
 
 import io.github.surpdeh.sheepcounter.counting.BoundingBox
+import io.github.surpdeh.sheepcounter.counting.CrossingEvent
 import io.github.surpdeh.sheepcounter.counting.FrameTime
+import io.github.surpdeh.sheepcounter.counting.LineLockedEvent
+import io.github.surpdeh.sheepcounter.counting.LogLine
 import io.github.surpdeh.sheepcounter.counting.Pace.AS_FAST_AS_POSSIBLE
 import io.github.surpdeh.sheepcounter.counting.Pace.REAL_TIME
 import io.github.surpdeh.sheepcounter.testing.SyntheticClip
@@ -166,5 +169,33 @@ class VideoReplayTest {
         FfmpegFrameSource(sideways, AS_FAST_AS_POSSIBLE).start { sizes += it.width to it.height }
 
         assertEquals(setOf(SyntheticClip.HEIGHT to SyntheticClip.WIDTH), sizes)
+    }
+}
+
+class RecountTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val frames = List(5) { LogLine.AnalysedFrame(it * 100_000_000L - 100_000_000, 640, 480, emptyList(), emptyList(), null, false, 0, emptyList()) }
+
+    @Test
+    fun aRecordingIsCountedAgain() {
+        val lines = listOf(LogLine.About("2026-12-29T01:19:24Z", "0.1.0", "yolo26s", "GPU"), LogLine.Start(4, 90f, 1)) +
+            frames.map { it.copy(tally = 4) } + LogLine.Correct(300_000_000, 1)
+        val file = folder.newFile("sheep.jsonl")
+        file.writeText(lines.joinToString("") { LogLine.encode(it) + "\n" })
+        val report = recountFile(file)
+        assertTrue(report.isSame)
+        assertEquals(6, report.recountedTally)
+        assertEquals(null, report.video)
+
+        file.writeText(lines.dropLast(2).plus(frames.last().copy(tally = 5)).joinToString("") { LogLine.encode(it) + "\n" })
+        assertFalse(recountFile(file).isSame)
+    }
+
+    @Test
+    fun analysedFramesAreLookedUpInTheVideo() {
+        val video = listOf(0L, 33_000_000, 101_000_000, 230_000_000, 400_000_000).map(::FrameTime)
+        assertEquals(VideoMatch(frames = 5, seconds = .4, analysedFrames = 4, foundInVideo = 2), matchVideo(video, frames))
     }
 }

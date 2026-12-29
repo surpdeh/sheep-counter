@@ -1,6 +1,8 @@
 package io.github.surpdeh.sheepcounter.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import io.github.surpdeh.sheepcounter.app.R
 import io.github.surpdeh.sheepcounter.app.Reset
 import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import io.github.surpdeh.sheepcounter.counting.Tally
@@ -47,6 +49,9 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
     CountingTurnedLine({ SampleCounting(CountingFortySeven.copy(camera = MovingDownLeft)) }),
     CountingRecording({
         SampleCounting(CountingFortySeven.copy(tally = Tally(1286, -2), recording = 754.seconds, hasVideoForFeedback = true))
+    }),
+    CountingRecordingEnded({
+        SampleCounting(CountingFortySeven.copy(message = stringResource(R.string.recording_saved_storage_full), hasVideoForFeedback = true))
     }),
     CountingMessage({
         SampleCounting(CountingFortySeven.copy(tally = Tally(), message = "Saved 47", hasVideoForFeedback = true))

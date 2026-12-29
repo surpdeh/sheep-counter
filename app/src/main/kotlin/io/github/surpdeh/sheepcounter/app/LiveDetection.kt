@@ -2,9 +2,11 @@ package io.github.surpdeh.sheepcounter.app
 
 import android.app.Application
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import io.github.surpdeh.sheepcounter.app.ui.DetectionSpeed
 import io.github.surpdeh.sheepcounter.capture.CameraFrame
 import io.github.surpdeh.sheepcounter.capture.LiveCamera
@@ -38,6 +40,20 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
     private val rate = FrameRate()
 
     val camera = LiveCamera(application, worker).also { it.start(::onFrame) }
+
+    val recorder = Recorder(
+        camera,
+        count,
+        folder = { application.getExternalFilesDir("recordings") },
+        phone = object : PhoneLimits {
+            private val power = application.getSystemService(PowerManager::class.java)
+            override val freeBytes get() = application.getExternalFilesDir(null)?.usableSpace ?: 0
+            override val thermalStatus get() = power.currentThermalStatus
+        },
+        detector = { DetectorName(YoloModel.YOLO26S.name.lowercase(), speed?.processor.orEmpty()) },
+        appVersion = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
+        scope = viewModelScope,
+    )
 
     init {
         saved.setSavedStateProvider(KEY) { count.saved.toBundle() }
@@ -75,9 +91,10 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
 
     /**
      * Forgets the animals in the last frame, the one in progress and the one after, so that old boxes do not lie over a new
-     * picture. The tally and the line stay.
+     * picture. The tally and the line stay. The camera is away, so it also ends a recording.
      */
     fun clear() {
+        recorder.stop()
         camera.start(::onFrame)
         worker.execute {
             count.forgetAnimals()

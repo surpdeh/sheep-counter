@@ -130,6 +130,8 @@ private data class Probe(val streams: List<Stream>, val frames: List<ProbedFrame
 
 private val probeJson = Json { ignoreUnknownKeys = true }
 
+internal fun videoTimes(file: File): List<FrameTime> = probe(file).times
+
 private fun probe(file: File): Video {
     val process = command(
         "ffprobe", "-v", "error", "-select_streams", "v:0",
