@@ -23,6 +23,8 @@ and any of them can be deleted, with a few seconds to undo that. The tallies sta
 ```sh level-2
 drive launch --fresh
 adb shell pm grant io.github.surpdeh.sheepcounter android.permission.CAMERA
+drive launch
+drive wait "Counting point"
 zone="$(adb shell getprop persist.sys.timezone)"
 restore() {
   adb shell settings delete secure accessibility_non_interactive_ui_timeout_ms
@@ -31,11 +33,9 @@ restore() {
 trap restore EXIT
 adb shell settings put secure accessibility_non_interactive_ui_timeout_ms 30000
 
-bash scripts/replay-on-device.sh detect/src/androidTest/assets/passing-objects.mp4 "$OUT"
-grep "tally 2$" "$OUT/replay.txt"
 drive record
-drive tap "Add one"
-drive wait "Corrected +1"
+for tap in {1..3}; do drive tap "Add one"; done
+drive wait "Corrected +3"
 before="$(adb shell date +%s)"
 drive tap "Save tally" --twice
 after="$(adb shell date +%s)"
@@ -52,7 +52,7 @@ drive tap "Tallies"
 drive wait "Delete tally of −1"
 drive wait "Delete tally of 3"
 drive screenshot list
-printf '  %s\n' "Counted 0, corrected −1" "Counted 2, corrected +1" > "$OUT/expected.txt"
+printf '  %s\n' "Counted 0, corrected −1" "Counted 0, corrected +3" > "$OUT/expected.txt"
 grep "Counted" "$OUT/list.txt" | diff "$OUT/expected.txt" -
 grep "^  3$" "$OUT/list.txt"
 grep "^  −1$" "$OUT/list.txt"
@@ -110,8 +110,8 @@ drive stop
 - "Saved 3" goes after four seconds, which can be less than `drive wait` needs to read the screen. So the block sets
   Android's own accessibility setting for more time to read messages, and removes it at the end.
   `LiveCountingScreenTest` checks the four seconds.
-- The clip has ended before the double tap, so nothing is counted between the two taps. `SavedTalliesTest` checks a
-  double tap with an animal in between.
+- The emulator's camera shows a still picture, so nothing is counted here and the block saves corrections.
+  [Live tally](./live-tally.md) saves an automatic count. `SavedTalliesTest` checks a double tap with an animal in between.
 - `saving.mp4` shows the saves and the list. `recording.mp4` shows the restart, the time zones, delete and undo.
 - Kathmandu is 5 hours and 45 minutes ahead of UTC, so the minutes change too.
 - A total below zero has a true minus sign, "−1", not a hyphen.

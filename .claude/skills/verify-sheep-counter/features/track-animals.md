@@ -8,7 +8,6 @@ the numbers. The counting engine needs them to count each animal once.
 - `track-video` follows the animals of each synthetic video with no change of number.
 - `track-boxes` does the same from each list of boxes, with no video.
 - `track-mobs` follows mobs of a hundred through the mistakes of a detector, with no more changes of number than today.
-- `track-device` numbers the boxes of a real clip in the debug app.
 
 ## How to get to it (user POV)
 
@@ -40,21 +39,10 @@ for result in mobs:
 PY
 ```
 
-```sh level-2
-bash scripts/replay-on-device.sh detect/src/androidTest/assets/moving-objects.mp4 "$OUT"
-grep "found cat, .*cup.*person" "$OUT/replay.txt"
-tracks="$(sed -nE 's/.*, ([0-9]+) tracks, .*/\1/p' "$OUT/replay.txt")"
-[ "$tracks" -ge 4 ]
-[ "$tracks" -le 15 ]
-```
-
 ## Gotchas
 
-- Look at `replay.mp4` for the numbers on the boxes. The cat, the cup and the person keep theirs for the whole clip.
-- The level 2 clip has 45 frames and about 6 objects. The same model on a computer gave 10 tracks, because it loses and
-  finds the spoons. A tracker that gave each frame new numbers would give over 100.
+- [Detect objects](./detect-objects.md) checks the numbers on a real clip in the debug app.
 - The two-way mobs are not tracked well. About 1 number in 5 covers more than one animal, because near animals hide the
   far ones and the detector drops boxes that overlap by half. The limits only catch a tracker that got worse.
 - The mistakes of the mobs are guesses. They compare one tracker with another, and do not say how well sheep are tracked.
-- `replay-on-device.sh` makes its own recording. Do not run `drive record` at the same time.
 - The videos need `ffmpeg`.
