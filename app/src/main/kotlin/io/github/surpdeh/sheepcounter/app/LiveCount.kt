@@ -30,6 +30,7 @@ data class SavedCount(val progress: Progress = Progress(), val correction: Int =
  * The automatic count and the corrections by hand, kept apart.
  *
  * Frames come from one thread and taps from another. Every function is quick, so detect objects before you call [update].
+ * [save] writes one small row while a frame waits, so that no animal is counted between the write and the reset.
  */
 class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
     private val engine = CountingEngine(saved = saved.progress)
@@ -80,6 +81,23 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
         engine.forgetReset()
         reset = null
         show()
+    }
+
+    /**
+     * Hands the tally to [store], then starts again from zero. There is no undo, because [store] has it.
+     * Returns null when there is nothing to save. When [store] throws, the count stays as it was.
+     */
+    @Synchronized
+    fun save(store: (Tally) -> Unit): Tally? {
+        val tally = now().tally
+        if (tally == Tally()) return null
+        store(tally)
+        engine.reset(canUndo = false)
+        engine.forgetReset()
+        correction = 0
+        reset = null
+        show()
+        return tally
     }
 
     /** Takes the boxes away until the next frame. */

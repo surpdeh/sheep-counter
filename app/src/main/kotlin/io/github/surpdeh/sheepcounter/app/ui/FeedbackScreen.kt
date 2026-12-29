@@ -42,24 +42,28 @@ fun FeedbackScreen(
 ) {
     when (state) {
         is FeedbackUiState.Editing -> Page(stringResource(R.string.send_feedback), onBack) { isWide ->
-            if (isWide) {
-                Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(24.dp)) {
-                    Comment(state.comment, onCommentChange, Modifier.weight(8f))
-                    Video(state.video, onSend, Modifier.weight(7f))
-                }
-            } else {
-                Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(14.dp)) {
-                    Comment(state.comment, onCommentChange)
-                    Video(state.video, onSend)
+            item {
+                if (isWide) {
+                    Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(24.dp)) {
+                        Comment(state.comment, onCommentChange, Modifier.weight(8f))
+                        Video(state.video, onSend, Modifier.weight(7f))
+                    }
+                } else {
+                    Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(14.dp)) {
+                        Comment(state.comment, onCommentChange)
+                        Video(state.video, onSend)
+                    }
                 }
             }
         }
         FeedbackUiState.Queued -> Page(stringResource(R.string.feedback_queued), onBack) {
-            Text(
-                stringResource(R.string.feedback_queued_body),
-                Modifier.padding(top = 18.dp).widthIn(max = 520.dp),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            item {
+                Text(
+                    stringResource(R.string.feedback_queued_body),
+                    Modifier.padding(top = 18.dp).widthIn(max = 520.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
         }
     }
 }

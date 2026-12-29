@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import io.github.surpdeh.sheepcounter.app.ui.CameraState
+import io.github.surpdeh.sheepcounter.app.ui.CountingActions
 import io.github.surpdeh.sheepcounter.app.ui.CountingScreen
 import io.github.surpdeh.sheepcounter.app.ui.CountingUiState
 import io.github.surpdeh.sheepcounter.app.ui.SheepCounterTheme
@@ -48,7 +49,7 @@ class ReplayActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SheepCounterTheme {
-                ReplayScreen(count, status)
+                SheepCounterApp(count) { message, actions -> ReplayScreen(count, message ?: status, actions) }
             }
         }
     }
@@ -93,7 +94,7 @@ class ReplayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReplayScreen(count: LiveCount<BitmapFrame>, status: String?) {
+private fun ReplayScreen(count: LiveCount<BitmapFrame>, message: String?, actions: CountingActions) {
     val state by count.state.collectAsState()
     var area by remember { mutableStateOf(IntSize.Zero) }
     val objects = state.marks(isNumbered = true) { frame, box -> box.inside(frame, area) }
@@ -101,10 +102,10 @@ private fun ReplayScreen(count: LiveCount<BitmapFrame>, status: String?) {
         CountingUiState(
             CameraState.Live(objects, state.count.travelDegrees),
             state.tally,
-            message = status,
+            message = message,
             undoableReset = state.reset,
         ),
-        countingActions(count),
+        actions,
     ) {
         Box(Modifier.fillMaxSize().onSizeChanged { area = it }) {
             state.frame?.let { Image(it.bitmap.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize()) }

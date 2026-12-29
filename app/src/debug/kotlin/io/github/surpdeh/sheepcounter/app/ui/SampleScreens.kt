@@ -34,10 +34,10 @@ private val MovingDownLeft = CameraState.Live(
 private val CountingFortySeven = CountingUiState(camera = MovingRight, tally = Tally(47))
 
 private val SavedTallies = listOf(
-    SavedTallyRow("Today, 3:12 pm", Tally(101, 1)),
-    SavedTallyRow("Today, 2:40 pm", Tally(88)),
-    SavedTallyRow("Fri 25 Dec, 7:55 am", Tally(216, -2)),
-    SavedTallyRow("Wed 23 Dec, 5:20 pm", Tally(97)),
+    SavedTallyRow(4, "Today, 3:12 pm", Tally(101, 1)),
+    SavedTallyRow(3, "Today, 2:40 pm", Tally(88)),
+    SavedTallyRow(2, "Fri 25 Dec, 7:55 am", Tally(216, -2)),
+    SavedTallyRow(1, "Wed 23 Dec, 5:20 pm", Tally(97)),
 )
 
 /** Every state of every screen. The previews and the screenshot tests both run over this list. */
@@ -64,8 +64,11 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
     }),
     CameraPermissionRefused({ SampleCounting(CountingUiState(CameraState.PermissionRefused, Tally())) }),
     CameraUnavailable({ SampleCounting(CountingUiState(CameraState.Unavailable, Tally(47))) }),
-    Tallies({ TalliesScreen(SavedTallies, onBack = {}) }),
-    TalliesEmpty({ TalliesScreen(emptyList(), onBack = {}) }),
+    Tallies({ SampleTallies(TalliesUiState(SavedTallies)) }),
+    TalliesUndo({
+        SampleTallies(TalliesUiState(SavedTallies.map { if (it.id == 3L) it.copy(tally = Tally(-14, 2)) else it }, deleted = Tally(1286, -2)))
+    }),
+    TalliesEmpty({ SampleTallies(TalliesUiState(emptyList())) }),
     Feedback({
         SampleFeedback(
             FeedbackUiState.Editing(
@@ -81,6 +84,11 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
 private fun SampleCounting(state: CountingUiState) {
     val objects = (state.camera as? CameraState.Live)?.objects.orEmpty()
     CountingScreen(state, CountingActions()) { SampleScene(objects.map { it.box }) }
+}
+
+@Composable
+private fun SampleTallies(state: TalliesUiState) {
+    TalliesScreen(state, onDelete = {}, onUndoDelete = {}, onBack = {})
 }
 
 @Composable

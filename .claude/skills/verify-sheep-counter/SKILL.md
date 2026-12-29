@@ -69,6 +69,7 @@ app is this checkout's build. Run it first when a drive surprises you. With more
 drive see                    # every name on screen
 drive wait "Counting point"  # up to 30 seconds
 drive tap "Add one"
+drive tap "Save tally" --twice # a double tap
 drive key home               # home, back, sleep, wakeup
 ```
 

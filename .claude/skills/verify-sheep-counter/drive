@@ -177,8 +177,9 @@ def wait(args):
 
 def tap(args):
     x, y = find(args.name)
-    shell(f"input tap {x} {y}")
-    print(f"ok: tapped {args.name!r} at {x},{y}")
+    # One command for both taps, because each `drive` takes longer than a double tap.
+    shell("; ".join([f"input tap {x} {y}"] * (2 if args.twice else 1)))
+    print(f"ok: tapped {args.name!r} {'twice ' if args.twice else ''}at {x},{y}")
 
 
 def key(args):
@@ -440,7 +441,8 @@ def main():
             fresh={"flag": "--fresh", "action": "store_true", "help": "erase the app's data first (emulator only)"})
     command(see, "print the names on screen")
     command(wait, "wait for a name to be on screen", name=dict(name))
-    command(tap, "wait for a name, then tap it", name=dict(name))
+    command(tap, "wait for a name, then tap it", name=dict(name),
+            twice={"flag": "--twice", "action": "store_true", "help": "tap it twice, as fast as the device can"})
     command(key, "press a key", name={"help": "home, back, sleep, wakeup, ..."})
     command(screenshot, "save a picture of the screen and the names on it", name={"help": "file name, without an extension"})
     command(record, "start recording the screen")

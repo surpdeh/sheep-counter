@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.surpdeh.sheepcounter.app.ui.CameraState
 import io.github.surpdeh.sheepcounter.app.ui.CountingActions
 import io.github.surpdeh.sheepcounter.app.ui.CountingScreen
@@ -31,13 +30,12 @@ import io.github.surpdeh.sheepcounter.counting.Frame
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
-/** The counting screen with the phone's camera behind it. */
+/** The counting screen with the phone's camera behind it. The camera runs only while this is shown. */
 @Composable
-fun LiveCountingScreen() {
+internal fun LiveCountingScreen(detection: LiveDetection, message: String?, actions: CountingActions) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val permission = rememberCameraPermission()
-    val detection = viewModel<LiveDetection>()
     val camera = detection.camera
     val power = remember { context.getSystemService(PowerManager::class.java) }
     val isDebugging = remember { context.isDebuggable }
@@ -71,13 +69,9 @@ fun LiveCountingScreen() {
         health == CameraHealth.Unavailable -> CameraState.Unavailable
         else -> CameraState.Live(objects, state.count.travelDegrees)
     }
-    val actions = countingActions(detection.count).copy(
-        onAllowCamera = permission.request,
-        onRetryCamera = { attempt++ },
-    )
     CountingScreen(
-        CountingUiState(cameraState, state.tally, undoableReset = state.reset, speed = speed),
-        actions,
+        CountingUiState(cameraState, state.tally, message = message, undoableReset = state.reset, speed = speed),
+        actions.copy(onAllowCamera = permission.request, onRetryCamera = { attempt++ }),
     ) {
         AndroidView(
             factory = { camera.attachView(it).apply { keepScreenOn = true } },
@@ -88,14 +82,6 @@ fun LiveCountingScreen() {
 }
 
 private val Context.isDebuggable get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-
-internal fun countingActions(count: LiveCount<*>) = CountingActions(
-    onAddOne = { count.correct(1) },
-    onSubtractOne = { count.correct(-1) },
-    onReset = count::reset,
-    onUndoReset = count::undoReset,
-    onUndoExpired = count::forgetReset,
-)
 
 /**
  * The objects in view, placed by [place] on the view that shows the picture. It returns null for a box outside that view.
