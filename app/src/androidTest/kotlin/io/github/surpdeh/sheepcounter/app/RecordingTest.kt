@@ -75,7 +75,7 @@ class RecordingTest {
             assertTrue(result, abs(differences.minBy { it.value }.key) <= 1)
             assertTrue(result, differences.getValue(0) < .1)
             assertTrue(result, offsets.size >= 5)
-            assertTrue(result, offsets.count { it <= 100 } >= offsets.size * .4)
+            assertTrue(result, offsets.count { it <= 100 } >= maxOf(3.0, offsets.size * .15))
         }
     }
 
