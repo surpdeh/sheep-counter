@@ -266,7 +266,8 @@ end_failed_boot() {
 }
 
 start() {
-    local problem failure pids pid deadline ready=0 steady=0
+    local root problem failure pids pid deadline ready=0 steady=0
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     mapfile -t problem < <(kvm_problem)
     [ "${#problem[@]}" = 0 ] || die "Cannot start: /dev/kvm is ${problem[0]}. Fix: ${problem[1]}"
     if [ ! -x "$sdk/emulator/emulator" ] || [ ! -x "$adb" ] || [ ! -f "$avd_home/$avd.ini" ]; then
@@ -299,7 +300,8 @@ start() {
             die "Cannot start: another program is using port $port or $((port + 1)). It was left alone."
         fi
         setsid nice -n 10 "$sdk/emulator/emulator" -avd "$avd" -port "$port" -accel on -no-snapshot -wipe-data \
-            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim </dev/null >"$log" 2>&1 9>&- &
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim \
+            -camera-back "imagefile:$root/testing/src/main/resources/reference/picture.jpg" </dev/null >"$log" 2>&1 9>&- &
         pid=$!
         started=("$pid")
     fi
