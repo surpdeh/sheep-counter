@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CountingEngineTest {
-    private val engine = CountingEngine()
+    private var engine = CountingEngine()
     private val events = mutableListOf<CountEvent>()
 
     private var height = 1000
@@ -134,5 +134,80 @@ class CountingEngineTest {
         engine.reset()
         assertEquals(1, film(1.75..3.0, { null }, { .5 + .3 * (it - 1.7) }).tally)
         assertEquals(listOf(1, 2), crossings.map { it.first })
+    }
+
+    @Test
+    fun `undoing a reset counts what passed in the meantime`() {
+        film(0.0..2.0, { .2 + .3 * it })
+        engine.reset()
+        assertEquals(0 to null, engine.current.tally to engine.current.travelDegrees)
+        assertEquals(emptySet<Int>(), engine.current.countedTracks)
+        film(2.05..4.0, { null }, { .1 + .3 * (it - 2) })
+
+        engine.undoReset()
+
+        assertEquals(2 to true, engine.current.tally to engine.current.isLocked)
+        assertEquals(0f, engine.current.travelDegrees!!, 1f)
+        assertEquals(3, film(4.05..6.0, { null }, { null }, { .1 + .3 * (it - 4) }).tally)
+    }
+
+    @Test
+    fun `undoing a reset straight away marks the counted animals again`() {
+        val before = film(0.0..2.0, { .2 + .3 * it })
+        engine.reset()
+        engine.undoReset()
+        assertEquals(before.copy(events = emptyList()), engine.current)
+    }
+
+    @Test
+    fun `a reset before the line is locked forgets who passed, unless it is undone`() {
+        film(0.0..0.6, { .45 + .3 * it })
+        engine.reset()
+        assertEquals(0, film(0.65..1.5, { .45 + .3 * it }).tally)
+        engine.undoReset()
+        assertEquals(1, engine.current.tally)
+    }
+
+    @Test
+    fun `a reset that cannot be undone keeps the undo of the one before`() {
+        film(0.0..2.0, { .2 + .3 * it })
+        engine.reset()
+        engine.reset(canUndo = false)
+        engine.undoReset()
+        assertEquals(1, engine.current.tally)
+    }
+
+    @Test
+    fun `a forgotten reset cannot be undone`() {
+        film(0.0..2.0, { .2 + .3 * it })
+        engine.reset()
+        engine.forgetReset()
+        engine.undoReset()
+        assertEquals(0, engine.current.tally)
+    }
+
+    @Test
+    fun `a new engine goes on with the saved tally and line`() {
+        film(0.0..2.0, { .2 + .3 * it })
+        engine = CountingEngine(saved = engine.progress)
+        assertEquals(1 to true, engine.current.tally to engine.current.isLocked)
+        assertEquals(0, film(0.0..2.0, { .8 - .3 * it }).tally)
+    }
+
+    @Test
+    fun `animals are forgotten when the camera was away, but not the tally, the line or the undo`() {
+        film(0.0..1.0, { .2 + .3 * it }, { .4 + .3 * it })
+        val line = engine.current.travelDegrees
+        assertEquals(1, engine.current.tally)
+        engine.forgetAnimals()
+        assertEquals(emptyList<Track>(), engine.current.tracks)
+        // Another animal, seen first where the uncounted one would have been after the line.
+        val after = film(1.05..2.0, { .55 + .3 * (it - 1) })
+        assertEquals(1 to line, after.tally to after.travelDegrees)
+
+        engine.reset()
+        engine.forgetAnimals()
+        engine.undoReset()
+        assertEquals(1 to line, engine.current.tally to engine.current.travelDegrees)
     }
 }

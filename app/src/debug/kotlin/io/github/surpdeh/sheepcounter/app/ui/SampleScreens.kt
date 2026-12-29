@@ -1,6 +1,7 @@
 package io.github.surpdeh.sheepcounter.app.ui
 
 import androidx.compose.runtime.Composable
+import io.github.surpdeh.sheepcounter.app.Reset
 import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import io.github.surpdeh.sheepcounter.counting.Tally
 import kotlin.time.Duration.Companion.seconds
@@ -49,6 +50,14 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
     }),
     CountingMessage({
         SampleCounting(CountingFortySeven.copy(tally = Tally(), message = "Saved 47", hasVideoForFeedback = true))
+    }),
+    CountingUndo({
+        SampleCounting(
+            CountingUiState(CameraState.Live(MovingRight.objects.map { it.copy(isCounted = false) }), Tally(), undoableReset = Reset(Tally(1286, -2))),
+        )
+    }),
+    CountingBelowZero({
+        SampleCounting(CountingFortySeven.copy(tally = Tally(-31), undoableReset = Reset(Tally(47))))
     }),
     CountingSpeed({
         SampleCounting(CountingFortySeven.copy(speed = DetectionSpeed(24.4f, 38, "GPU", Heat.Light)))

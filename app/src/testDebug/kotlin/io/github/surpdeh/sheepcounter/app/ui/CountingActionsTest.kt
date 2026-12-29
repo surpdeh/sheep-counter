@@ -1,11 +1,16 @@
 package io.github.surpdeh.sheepcounter.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.github.surpdeh.sheepcounter.app.Reset
 import io.github.surpdeh.sheepcounter.counting.Tally
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -29,14 +34,16 @@ class CountingActionsTest {
         onAddOne = { calls += "Add one" },
         onSubtractOne = { calls += "Subtract one" },
         onReset = { calls += "Reset" },
+        onUndoReset = { calls += "Undo" },
+        onUndoExpired = { calls += "Undo expired" },
         onAllowCamera = { calls += "Allow camera" },
         onRetryCamera = { calls += "Try again" },
     )
 
     @Test
     fun eachControlRunsItsOwnAction() {
-        show(CountingUiState(CameraState.Live(), Tally(), hasVideoForFeedback = true))
-        val controls = listOf("Save tally", "Tallies", "Record", "Feedback", "Add one", "Subtract one", "Reset")
+        show(CountingUiState(CameraState.Live(), Tally(), hasVideoForFeedback = true, undoableReset = Reset(Tally(47))))
+        val controls = listOf("Save tally", "Tallies", "Record", "Feedback", "Add one", "Subtract one", "Reset", "Undo")
         controls.forEach { control(it).performClick() }
         assertEquals(controls, calls)
     }
@@ -55,6 +62,26 @@ class CountingActionsTest {
         show(CountingUiState(CameraState.Unavailable, Tally()))
         control("Try again").performClick()
         assertEquals(listOf("Try again"), calls)
+    }
+
+    @Test
+    fun undoIsOfferedForEightSeconds() {
+        compose.mainClock.autoAdvance = false
+        show(CountingUiState(CameraState.Live(), Tally(), undoableReset = Reset(Tally(47))))
+        compose.mainClock.advanceTimeBy(7_900)
+        assertEquals(emptyList<String>(), calls)
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals(listOf("Undo expired"), calls)
+    }
+
+    @Test
+    fun negativeCountIsExplainedButNotANegativeCorrection() {
+        var tally by mutableStateOf(Tally(-3, 5))
+        compose.setContent { SheepCounterTheme { CountingScreen(CountingUiState(CameraState.Live(), tally), actions) {} } }
+        val explanation = compose.onNodeWithText("More went back than forward")
+        explanation.assertExists()
+        tally = Tally(3, -5)
+        explanation.assertDoesNotExist()
     }
 
     private fun show(state: CountingUiState) =

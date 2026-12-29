@@ -47,6 +47,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 - Frame timestamps (`FrameTime`) are the time base, never the wall clock. `Clock` only dates saved records.
 - Screens take a state object and callbacks. Every state is listed in `SampleScreen`, which feeds the previews and the
   screenshot tests. A new state goes there, and its screenshots go in `scripts/media-allowlist.txt`.
+- The app never vibrates or gives other haptic feedback when sheep move or are counted. Roger ruled it out, so do not add it, not even as an option.
 - Versions live in `gradle/libs.versions.toml`. `minSdk` is 29 (Android 10). The reference phone is a Galaxy S22 Ultra.
 
 ## Privacy

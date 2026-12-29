@@ -1,6 +1,6 @@
 # Detect objects
 
-Every object that the camera sees gets a box and a label, live. The live screen does not count them yet (#13).
+Every object that the camera sees gets a box and a label, live. [Live tally](./live-tally.md) covers the count.
 
 ## Sub-features
 
