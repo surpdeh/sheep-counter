@@ -1,17 +1,16 @@
 package io.github.surpdeh.sheepcounter.replay
 
-import io.github.surpdeh.sheepcounter.counting.CountEvent
 import io.github.surpdeh.sheepcounter.counting.CountingEngine
 import io.github.surpdeh.sheepcounter.counting.Crossing
 import io.github.surpdeh.sheepcounter.counting.Detection
 import io.github.surpdeh.sheepcounter.counting.Detector
+import io.github.surpdeh.sheepcounter.counting.EventRecord
 import io.github.surpdeh.sheepcounter.counting.Frame
 import io.github.surpdeh.sheepcounter.counting.FrameSource
 import io.github.surpdeh.sheepcounter.counting.FrameTime
-import io.github.surpdeh.sheepcounter.counting.LineLocked
 import io.github.surpdeh.sheepcounter.counting.Pace
 import io.github.surpdeh.sheepcounter.counting.Pacer
-import io.github.surpdeh.sheepcounter.counting.Unresolved
+import io.github.surpdeh.sheepcounter.counting.toRecord
 import io.github.surpdeh.sheepcounter.testing.ListFrameSource
 import io.github.surpdeh.sheepcounter.testing.SceneFrame
 import io.github.surpdeh.sheepcounter.testing.SyntheticClip
@@ -22,36 +21,12 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
 data class CrossingRecord(val timeNanos: Long, val track: Int, val direction: String) {
     constructor(crossing: Crossing) : this(crossing.time.nanos, crossing.trackId, crossing.direction.name.lowercase())
-}
-
-@Serializable
-sealed interface EventRecord {
-    val timeNanos: Long
-}
-
-@Serializable
-@SerialName("crossing")
-data class CrossingEvent(override val timeNanos: Long, val track: Int, val direction: String) : EventRecord
-
-@Serializable
-@SerialName("line-locked")
-data class LineLockedEvent(override val timeNanos: Long, val travelDegrees: Float) : EventRecord
-
-@Serializable
-@SerialName("unresolved")
-data class UnresolvedEvent(override val timeNanos: Long, val track: Int, val lastSeenNanos: Long) : EventRecord
-
-private fun CountEvent.toRecord(): EventRecord = when (this) {
-    is Crossing -> CrossingEvent(time.nanos, trackId, direction.name.lowercase())
-    is LineLocked -> LineLockedEvent(time.nanos, travelDegrees)
-    is Unresolved -> UnresolvedEvent(time.nanos, trackId, lastSeen.nanos)
 }
 
 /** What one run prints. [framesSha256] covers every frame time and pixel, so equal hashes mean equal frames. */

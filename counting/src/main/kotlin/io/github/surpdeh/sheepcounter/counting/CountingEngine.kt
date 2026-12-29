@@ -1,5 +1,6 @@
 package io.github.surpdeh.sheepcounter.counting
 
+import kotlinx.serialization.Serializable
 import java.util.SortedMap
 import kotlin.math.IEEErem
 import kotlin.math.PI
@@ -12,6 +13,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A body length is the square root of the area of an animal's box, so that near and distant animals are treated alike. */
+@Serializable
 data class CountingConfig(
     /** How far the middle of an animal has to be from the line to be on one side of it, in body lengths. */
     val deadBand: Double = 0.25,

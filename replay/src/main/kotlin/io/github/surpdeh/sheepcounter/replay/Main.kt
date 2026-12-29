@@ -11,7 +11,8 @@ private const val USAGE = """usage:
   replay.sh run [--real-time] <clip.mp4|.json>... count clips and print the result as JSON
   replay.sh run --mobs [seed]...                  the same for made-up mobs of a hundred animals
   replay.sh track <clip.mp4|.json>...             follow each animal and print the result as JSON
-  replay.sh track --mobs [seed]...                the same for made-up mobs of a hundred animals"""
+  replay.sh track --mobs [seed]...                the same for made-up mobs of a hundred animals
+  replay.sh recount <recording.jsonl>...          count the app's recordings again, and fail if one differs"""
 
 fun main(arguments: Array<String>) {
     val rest = arguments.drop(1)
@@ -31,6 +32,12 @@ fun main(arguments: Array<String>) {
                 else -> rest.map { track(File(it)) }
             }
             println(json.encodeToString(reports))
+        }
+        "recount" -> {
+            if (rest.isEmpty()) fail()
+            val reports = rest.map { recountFile(File(it)) }
+            println(json.encodeToString(reports))
+            if (reports.any { !it.isSame }) exitProcess(1)
         }
         else -> fail()
     }
