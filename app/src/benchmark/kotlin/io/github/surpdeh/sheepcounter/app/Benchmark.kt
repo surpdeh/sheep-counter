@@ -22,17 +22,25 @@ import org.json.JSONObject
 
 /**
  * Times the tracker on a mob, then runs each [YoloModel] on live camera frames for ten minutes, on the GPU or else the
- * CPU. It lets the phone cool down before each run, so that all start alike.
+ * CPU. Then it does the same while recording video, which [onRecord] starts and stops. It lets the phone cool down before each run, so that all start alike.
  *
  * Call it on one thread. It moves on as frames arrive, so it needs a running camera.
  */
-class Benchmark(private val context: Context, private val onProgress: (String) -> Unit, private val onDone: (JSONObject) -> Unit) :
-    AutoCloseable {
+class Benchmark(
+    private val context: Context,
+    private val onProgress: (String) -> Unit,
+    private val onRecord: (Boolean) -> Unit,
+    private val onDone: (JSONObject) -> Unit,
+) : AutoCloseable {
+    private class Setup(val model: YoloModel, val isRecording: Boolean) {
+        override fun toString() = if (isRecording) "$model while recording" else "$model"
+    }
+
     private class Sample(val time: FrameTime, val cost: DetectionTime)
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val battery = context.getSystemService(BatteryManager::class.java)
-    private val waiting = ArrayDeque(YoloModel.entries)
+    private val waiting = ArrayDeque(listOf(false, true).flatMap { isRecording -> YoloModel.entries.map { Setup(it, isRecording) } })
     private var coolingSince: FrameTime? = null
     private val runs = JSONArray()
     private val picture = DesktopReference.picture().let { BitmapFactory.decodeByteArray(it, 0, it.size) }
@@ -62,7 +70,7 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         val detections = try {
             current.add(frame)
         } catch (e: Exception) {
-            fail(current.model, e)
+            fail(current.of, e)
             current.close()
             run = null
             return emptyList()
@@ -103,22 +111,30 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
             .put("slowest5PercentMs", costs.millis(.95))
     }
 
-    private fun open(model: YoloModel): Run? = try {
-        onProgress("Loading $model")
-        val detector = YoloDetector.open(context, model)
+    private fun open(setup: Setup): Run? = try {
+        onProgress("Loading $setup")
+        val detector = YoloDetector.open(context, setup.model)
         try {
-            Run(model, detector)
+            Run(setup, detector).also { if (setup.isRecording) onRecord(true) }
         } catch (e: Exception) {
             detector.close()
             throw e
         }
     } catch (e: Exception) {
-        fail(model, e)
+        fail(setup, e)
         null
     }
 
-    private fun fail(model: YoloModel, failure: Exception) {
-        runs.put(JSONObject().put("setup", model.toString()).put("error", failure.toString()))
+    /** A video that ended early makes its run worthless. */
+    fun recordingFailed(failure: Exception?) {
+        val current = run ?: return
+        fail(current.of, failure ?: IllegalStateException("The recording stopped"))
+        current.close()
+        run = null
+    }
+
+    private fun fail(setup: Setup, failure: Exception) {
+        runs.put(JSONObject().put("setup", setup.toString()).put("error", failure.toString()))
     }
 
     private fun finish(run: Run) {
@@ -141,9 +157,9 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         run = null
     }
 
-    private inner class Run(val model: YoloModel, private val detector: YoloDetector) : AutoCloseable {
+    private inner class Run(val of: Setup, private val detector: YoloDetector) : AutoCloseable {
         private val agreement: Agreement
-        private val setup = "${model.name} on the ${detector.processor}"
+        private val setup = "${of.model.name} on the ${detector.processor}" + if (of.isRecording) ", recording" else ""
         private val startHeat = power.currentThermalStatus
         private val samples = mutableListOf<Sample>()
         private var early = EARLY_FRAMES
@@ -154,7 +170,7 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
         init {
             detector.detect(BitmapFrame(FrameTime(0), picture))
             agreement = Agreement(
-                DesktopReference.detections(model.name.lowercase()),
+                DesktopReference.detections(of.model.name.lowercase()),
                 detector.detect(BitmapFrame(FrameTime(0), picture)),
             )
         }
@@ -210,7 +226,10 @@ class Benchmark(private val context: Context, private val onProgress: (String) -
                 .put("medianReadMs", millis(.5) { readNanos })
         }
 
-        override fun close() = detector.close()
+        override fun close() {
+            if (of.isRecording) onRecord(false)
+            detector.close()
+        }
     }
 
     private companion object {
