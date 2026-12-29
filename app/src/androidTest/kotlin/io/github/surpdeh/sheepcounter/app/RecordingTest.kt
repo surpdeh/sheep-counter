@@ -113,6 +113,7 @@ class RecordingTest {
             }
             assertTrue("The video did not start", started.await(30, TimeUnit.SECONDS))
             SystemClock.sleep(3_000)
+            awaitTrue("The camera gives too few frames") { frames.size >= FEWEST_FRAMES }
             scenario.onActivity { camera.stopVideo() }
             assertTrue("The video did not end", ended.await(30, TimeUnit.SECONDS))
             scenario.onActivity { camera.stop() }
@@ -167,6 +168,9 @@ class RecordingTest {
 
     private companion object {
         const val SETTLE_MILLIS = 2_000L
+
+        /** A slow emulator gives two frames a second. With under 10, too few may be in the video to compare their times. */
+        const val FEWEST_FRAMES = 20
 
         /** Each frame has a picture of its own, of 5 MB. */
         const val MOST_FRAMES = 60
