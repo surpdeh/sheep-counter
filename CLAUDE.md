@@ -22,6 +22,7 @@ bash scripts/replay.sh generate build/clips               # synthetic clips with
 bash scripts/replay.sh run build/clips/*.mp4              # count clips, print JSON (video needs ffmpeg)
 bash scripts/replay.sh run --mobs 1 2 3                   # count made-up mobs of a hundred
 bash scripts/replay.sh track build/clips/*.mp4             # follow each animal, print JSON
+bash scripts/replay.sh recount sheep-….jsonl               # count a recording of the app again, see docs/recording.md
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app
 python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
@@ -43,7 +44,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 `backend/feedback` is the feedback service, a Cloudflare Worker in TypeScript. Its [README](backend/feedback/README.md) has its commands, API and setup.
 
 - Counting code is pure Kotlin with no `android.*` imports, so it is tested without a phone.
-- Hardware sits behind `FrameSource`, `Detector` and `Clock` in `counting`.
+- Hardware sits behind `FrameSource`, `Detector` and `Clock` in `counting`, and `VideoSource` in `capture`.
 - Frame timestamps (`FrameTime`) are the time base, never the wall clock. `Clock` only dates saved records.
 - Screens take a state object and callbacks. Every state is listed in `SampleScreen`, which feeds the previews and the
   screenshot tests. A new state goes there, and its screenshots go in `scripts/media-allowlist.txt`.
