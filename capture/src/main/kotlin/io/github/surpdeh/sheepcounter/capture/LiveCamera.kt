@@ -200,6 +200,7 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
         private fun onFirstFrame(nanos: Long) {
             val asleep = SystemClock.elapsedRealtimeNanos() - System.nanoTime()
             val time = lastFrame?.let { onFrameTimeline(nanos, it, asleep) } ?: FrameTime(nanos)
+            Log.i("LiveCamera", "Video starts at $nanos, or ${time.nanos} as a frame. Last frame ${lastFrame?.nanos}, asleep $asleep")
             context.mainExecutor.execute { listener.onStarted(time) }
         }
 
