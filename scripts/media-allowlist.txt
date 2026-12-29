@@ -70,3 +70,27 @@ detect/src/androidTest/assets/moving-objects.mp4  # Pans over the reference pict
 detect/src/androidTest/assets/passing-objects.mp4  # scripts/passing-objects.sh, from the reference picture below, same licences
 testing/src/main/resources/reference/picture.jpg  # scripts/desktop-reference.py, from scikit-image: astronaut (NASA, public domain), chelsea and coffee (CC0)
 feedback/src/androidTest/assets/turned.mp4  # Drawn by ffmpeg (testsrc2), turned a quarter, one sync frame a second
+app/src/testDebug/screenshots/FeedbackChoosing-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackChoosing-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackChoosing-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackChoosing-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFailed-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFailed-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFailed-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFailed-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFirst-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFirst-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFirst-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFirst-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFull-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFull-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFull-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackFull-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackNoVideo-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackNoVideo-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackNoVideo-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackNoVideo-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackReports-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackReports-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackReports-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/FeedbackReports-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0

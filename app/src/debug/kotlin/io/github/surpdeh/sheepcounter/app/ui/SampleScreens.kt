@@ -82,7 +82,59 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
             ),
         )
     }),
-    FeedbackQueued({ SampleFeedback(FeedbackUiState.Queued) }),
+    FeedbackFirst({ SampleFeedback(FeedbackUiState.Editing(comment = "", video = AttachedVideo.Reading, key = KeyEntry())) }),
+    FeedbackFull({
+        SampleFeedback(
+            FeedbackUiState.Editing(
+                comment = "It missed two lambs at the gate.",
+                video = FeedbackVideo("Fri 25 Dec, 7:55 am", 1503.seconds, counted = -31, sentMinutes = 11),
+                key = KeyEntry("3f9c2a7be1", wasRefused = true),
+                usesMobileData = true,
+                hasOtherRecordings = true,
+                hasReports = true,
+                couldNotStore = true,
+            ),
+        )
+    }),
+    FeedbackNoVideo({ SampleFeedback(FeedbackUiState.Editing(comment = "It added one.", video = AttachedVideo.None, hasReports = true)) }),
+    FeedbackChoosing({
+        SampleFeedback(
+            FeedbackUiState.Choosing(
+                listOf(
+                    RecordingRow("c", "Today, 3:46 pm", 54, isChosen = true),
+                    RecordingRow("b", "Today, 2:10 pm", 1120, isChosen = false),
+                    RecordingRow("a", "Fri 25 Dec, 7:55 am", 9, isChosen = false),
+                ),
+            ),
+        )
+    }),
+    FeedbackQueued({ SampleFeedback(FeedbackUiState.Reports(listOf(sampleReport(1, ReportStatus.Waiting(needsWiFi = true))))) }),
+    FeedbackReports({
+        SampleFeedback(
+            FeedbackUiState.Reports(
+                listOf(
+                    sampleReport(5, ReportStatus.Waiting(needsWiFi = false)),
+                    sampleReport(4, ReportStatus.Sending),
+                    sampleReport(3, ReportStatus.Sent(issue = 12)),
+                    sampleReport(2, ReportStatus.Sent(issue = null)),
+                    sampleReport(1, ReportStatus.Failed(R.string.report_video_missing)),
+                ),
+                usesMobileData = true,
+            ),
+        )
+    }),
+    FeedbackFailed({
+        SampleFeedback(
+            FeedbackUiState.Reports(
+                listOf(
+                    sampleReport(3, ReportStatus.Failed(R.string.report_key_refused, canRetry = false)),
+                    sampleReport(2, ReportStatus.Failed(R.string.report_no_space)),
+                    sampleReport(1, ReportStatus.Failed(R.string.report_refused)),
+                ),
+                key = KeyEntry(wasRefused = true),
+            ),
+        )
+    }),
 }
 
 @Composable
@@ -98,5 +150,8 @@ private fun SampleTallies(state: TalliesUiState) {
 
 @Composable
 private fun SampleFeedback(state: FeedbackUiState) {
-    FeedbackScreen(state, onCommentChange = {}, onSend = {}, onBack = {})
+    FeedbackScreen(state, FeedbackActions())
 }
+
+private fun sampleReport(id: Long, status: ReportStatus) =
+    ReportRow(id, "Today, 3:5$id pm", "Two sheep went through together and it added one.", status)

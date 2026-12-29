@@ -49,7 +49,7 @@ class ReplayActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SheepCounterTheme {
-                SheepCounterApp(count) { message, actions -> ReplayScreen(count, message ?: status, actions) }
+                SheepCounterApp(count) { message, hasVideo, actions -> ReplayScreen(count, message ?: status, hasVideo, actions) }
             }
         }
     }
@@ -94,7 +94,7 @@ class ReplayActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReplayScreen(count: LiveCount<BitmapFrame>, message: String?, actions: CountingActions) {
+private fun ReplayScreen(count: LiveCount<BitmapFrame>, message: String?, hasVideo: Boolean, actions: CountingActions) {
     val state by count.state.collectAsState()
     var area by remember { mutableStateOf(IntSize.Zero) }
     val objects = state.marks(isNumbered = true) { frame, box -> box.inside(frame, area) }
@@ -102,6 +102,7 @@ private fun ReplayScreen(count: LiveCount<BitmapFrame>, message: String?, action
         CountingUiState(
             CameraState.Live(objects, state.count.travelDegrees),
             state.tally,
+            hasVideoForFeedback = hasVideo,
             message = message,
             undoableReset = state.reset,
         ),

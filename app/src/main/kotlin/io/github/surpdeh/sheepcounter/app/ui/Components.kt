@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,13 +54,23 @@ import kotlinx.coroutines.delay
 
 internal val ControlShape = RoundedCornerShape(10.dp)
 
-/** The white button for the main action on a screen. */
+private val DisabledContent = Color(0xFF98A2B0)
+
+/** Lets screen readers say why a button is disabled, when it is. */
+internal fun Modifier.disabledReason(reason: String?) = if (reason == null) this else semantics { stateDescription = reason }
+
+/** The white button for the main action on a screen. It is disabled while there is a [disabledReason]. */
 @Composable
-internal fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, disabledReason: String? = null) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 52.dp),
+        modifier = modifier.heightIn(min = 52.dp).disabledReason(disabledReason),
+        enabled = disabledReason == null,
         shape = ControlShape,
+        colors = ButtonDefaults.buttonColors(
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = DisabledContent,
+        ),
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
@@ -73,6 +84,7 @@ internal fun SecondaryButton(
     modifier: Modifier = Modifier,
     description: String = label,
     style: TextStyle = MaterialTheme.typography.titleSmall,
+    maxLines: Int = 1,
     icon: (@Composable () -> Unit)? = null,
 ) {
     Button(
@@ -89,7 +101,7 @@ internal fun SecondaryButton(
             icon()
             Spacer(Modifier.width(6.dp))
         }
-        Text(label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1)
+        Text(label, Modifier.clearAndSetSemantics {}, textAlign = TextAlign.Center.takeIf { maxLines > 1 }, style = style, maxLines = maxLines)
     }
 }
 
@@ -99,7 +111,7 @@ internal fun secondaryButtonColors(container: Color = MaterialTheme.colorScheme.
         containerColor = container,
         contentColor = MaterialTheme.colorScheme.onSurface,
         disabledContainerColor = container,
-        disabledContentColor = Color(0xFF98A2B0),
+        disabledContentColor = DisabledContent,
     )
 
 @Composable
@@ -139,13 +151,14 @@ internal fun UndoNotice(text: String, onUndo: () -> Unit, modifier: Modifier = M
 }
 
 /**
- * The page behind the tallies and feedback screens: a way back to the camera, a title and scrolling content.
- * [footer] stays in view below the scrolling part.
+ * The page behind the tallies and feedback screens: a way back to the camera, or to where [back] says, a title and
+ * scrolling content. [footer] stays in view below the scrolling part.
  */
 @Composable
 internal fun Page(
     title: String,
     onBack: () -> Unit,
+    back: PageBack = PageBack.Camera,
     footer: (@Composable () -> Unit)? = null,
     content: LazyListScope.(isWide: Boolean) -> Unit,
 ) {
@@ -158,7 +171,7 @@ internal fun Page(
                     Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = side, vertical = if (isWide) 16.dp else 24.dp),
                 ) {
-                    item { PageHeader(title, onBack) }
+                    item { PageHeader(title, back, onBack) }
                     content(isWide)
                 }
                 if (footer != null) Box(Modifier.padding(horizontal = side, vertical = 12.dp)) { footer() }
@@ -167,16 +180,21 @@ internal fun Page(
     }
 }
 
+internal enum class PageBack(val label: Int, val description: Int) {
+    Camera(R.string.camera, R.string.back_to_camera),
+    Feedback(R.string.back, R.string.back_to_feedback),
+}
+
 @Composable
-private fun PageHeader(title: String, onBack: () -> Unit) {
+private fun PageHeader(title: String, back: PageBack, onBack: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         SecondaryButton(
-            label = stringResource(R.string.camera),
-            description = stringResource(R.string.back_to_camera),
+            label = stringResource(back.label),
+            description = stringResource(back.description),
             onClick = onBack,
         ) {
             Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(20.dp).rotate(180f))

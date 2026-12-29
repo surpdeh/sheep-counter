@@ -1,5 +1,6 @@
 package io.github.surpdeh.sheepcounter.app
 
+import android.content.Context
 import android.os.PowerManager
 import android.util.Log
 import io.github.surpdeh.sheepcounter.capture.VideoListener
@@ -58,6 +59,9 @@ interface PhoneLimits {
 
 /** What the data file says about the detector. */
 data class DetectorName(val model: String, val processor: String)
+
+/** Null while the phone's storage is away. */
+internal fun Context.recordingsFolder(): File? = getExternalFilesDir("recordings")
 
 /**
  * Records a video with no boxes on it, and beside it a data file of the same name with the boxes, the count and the taps.

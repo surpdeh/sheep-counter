@@ -398,6 +398,8 @@ private class Control(
     val onClick: () -> Unit,
     val enabled: Boolean,
     val colors: ButtonColors,
+    /** For screen readers, while the button is disabled. */
+    val disabledReason: String? = null,
     val icon: @Composable () -> Unit,
 )
 
@@ -430,6 +432,7 @@ private fun controls(state: CountingUiState, actions: CountingActions): List<Con
             actions.onFeedback,
             enabled = state.hasVideoForFeedback,
             plain,
+            disabledReason = stringResource(R.string.record_first),
         ) { ControlIcon(R.drawable.ic_feedback) },
     )
 }
@@ -477,7 +480,7 @@ private fun ControlGrid(state: CountingUiState, actions: CountingActions) {
 private fun ControlButton(control: Control, modifier: Modifier) {
     Button(
         onClick = control.onClick,
-        modifier = modifier,
+        modifier = modifier.disabledReason(control.disabledReason.takeIf { !control.enabled }),
         enabled = control.enabled,
         shape = ControlShape,
         colors = control.colors,
