@@ -27,6 +27,30 @@ To make a test video:
 ffmpeg -f lavfi -i testsrc2=duration=2:size=640x360:rate=15 -pix_fmt yuv420p generated.mp4
 ```
 
+### Try the app against this computer
+
+`serve-local.mjs` keeps the service running, with the same stand-in for GitHub. It writes every issue to a file. With
+`--cut-first-upload` it drops the connection half way through the first video.
+
+```bash
+node scripts/serve-local.mjs --key local-test-key --issues issues.json --cut-first-upload
+```
+
+To run the app's own sender against it, from the root of the repository while it runs:
+
+```bash
+FEEDBACK_URL=http://localhost:8790 FEEDBACK_KEY=local-test-key FEEDBACK_ISSUES="$PWD/backend/feedback/issues.json" \
+  ./gradlew :feedback:testDebugUnitTest --tests '*LocalServiceTest'
+```
+
+The debug app uses the address in its private file `feedback-url`, and `adb reverse` brings that address to a phone or emulator.
+Other builds ignore the file.
+
+```bash
+adb reverse tcp:8790 tcp:8790
+adb shell "run-as io.github.surpdeh.sheepcounter sh -c 'mkdir -p files; echo http://localhost:8790 > files/feedback-url'"
+```
+
 ## API
 
 Each request needs `Authorization: Bearer <tester key>`. Failures are `{"error": "<code>"}`, some with extra fields.
