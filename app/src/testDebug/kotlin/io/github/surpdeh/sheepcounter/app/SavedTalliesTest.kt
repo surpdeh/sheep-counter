@@ -75,6 +75,32 @@ class SavedTalliesTest {
     }
 
     @Test
+    fun failedDeleteAndUndoLeaveTheListAsItWas() {
+        store.save(now, Tally(1))
+        store.save(now, Tally(2))
+        val before = saved.list.value
+        val file = application.getDatabasePath("tallies.db")
+        fun failing(change: () -> Unit) {
+            store.close()
+            val kept = file.readBytes()
+            file.delete()
+            file.mkdirs()
+            change()
+            file.delete()
+            file.writeBytes(kept)
+        }
+        failing { saved.delete(before.tallies.first()) }
+        assertEquals(before, saved.list.value)
+
+        saved.delete(before.tallies.first())
+        val deleted = saved.list.value
+        failing { saved.undoDelete() }
+        assertEquals(deleted, saved.list.value)
+        saved.undoDelete()
+        assertEquals(before, saved.list.value)
+    }
+
+    @Test
     fun deleteCanBeUndoneUntilItIsForgotten() {
         store.save(now, Tally(1))
         store.save(now, Tally(2))

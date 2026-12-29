@@ -63,17 +63,29 @@ class SavedTallies(
         notices.value = null
     }
 
-    fun delete(saved: SavedTally) {
+    fun delete(saved: SavedTally) = orLeaveTheList {
         store.delete(saved.id)
         reload(deleted = saved)
     }
 
     fun undoDelete() {
-        store.restore(list.value.deleted ?: return)
-        reload()
+        val deleted = list.value.deleted ?: return
+        orLeaveTheList {
+            store.restore(deleted)
+            reload()
+        }
     }
 
     fun forgetDeleted() = lists.update { it.copy(deleted = null) }
+
+    /** On a full phone a change can fail. The list then stays as it was, and the count in progress is not lost to a crash. */
+    private fun orLeaveTheList(change: () -> Unit) {
+        try {
+            change()
+        } catch (e: SQLiteException) {
+            Log.e("SavedTallies", "Could not change the saved tallies", e)
+        }
+    }
 
     private fun reload(deleted: SavedTally? = null) {
         lists.value = TallyList(store.all(), deleted)
