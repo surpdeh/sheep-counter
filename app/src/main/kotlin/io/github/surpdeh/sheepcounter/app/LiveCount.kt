@@ -4,6 +4,7 @@ import io.github.surpdeh.sheepcounter.counting.CountedFrame
 import io.github.surpdeh.sheepcounter.counting.CountingEngine
 import io.github.surpdeh.sheepcounter.counting.Detection
 import io.github.surpdeh.sheepcounter.counting.Frame
+import io.github.surpdeh.sheepcounter.counting.FrameTime
 import io.github.surpdeh.sheepcounter.counting.Progress
 import io.github.surpdeh.sheepcounter.counting.Tally
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +36,13 @@ data class SavedCount(val progress: Progress = Progress(), val correction: Int =
 class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
     private val engine = CountingEngine(saved = saved.progress)
     private var frame: F? = null
+
+    /** Null while no frame has come since the animals were forgotten. */
+    private var lastTime: FrameTime? = null
     private var correction = saved.correction
     private var reset: Reset? = null
+    private val history = CountHistory(saved)
+    private var log: ((CountStep) -> Unit)? = null
 
     private val states = MutableStateFlow(now())
     val state: StateFlow<CountState<F>> = states.asStateFlow()
@@ -46,12 +52,17 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
     @Synchronized
     fun update(frame: F, detections: List<Detection>): CountedFrame {
         this.frame = frame
-        return engine.update(frame, detections).also { show() }
+        lastTime = frame.time
+        val counted = engine.update(frame, detections)
+        note { CountStep.Seen(it, frame.width, frame.height, detections, counted) }
+        show()
+        return counted
     }
 
     @Synchronized
     fun correct(step: Int) {
         correction += step
+        note { CountStep.Corrected(it, step) }
         show()
     }
 
@@ -63,6 +74,7 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
         engine.reset(canUndo)
         correction = 0
         if (canUndo) reset = Reset(tally)
+        note { CountStep.Reset(it, canUndo) }
         show()
     }
 
@@ -73,6 +85,7 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
         engine.undoReset()
         correction += undone.from.correction
         reset = null
+        note(CountStep::UndidReset)
         show()
     }
 
@@ -80,6 +93,7 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
     fun forgetReset() {
         engine.forgetReset()
         reset = null
+        note(CountStep::ForgotReset)
         show()
     }
 
@@ -96,6 +110,7 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
         engine.forgetReset()
         correction = 0
         reset = null
+        note(CountStep::Saved)
         show()
         return tally
     }
@@ -111,8 +126,36 @@ class LiveCount<F : Frame>(saved: SavedCount = SavedCount()) {
     @Synchronized
     fun forgetAnimals() {
         frame = null
+        lastTime = null
         engine.forgetAnimals()
+        history.startAgain(saved)
         show()
+    }
+
+    /**
+     * Hands every step from now on to [write], after the count and the steps of the last minute, which say what is in view.
+     * [write] runs while a frame or a tap waits, so it has to be quick.
+     */
+    @Synchronized
+    fun startLog(open: (SavedCount) -> (CountStep) -> Unit) {
+        val write = open(history.start)
+        history.steps.forEach(write)
+        log = write
+    }
+
+    /** Nothing is written after this returns. */
+    @Synchronized
+    fun stopLog() {
+        log = null
+    }
+
+    private fun note(step: (FrameTime) -> CountStep) {
+        val time = lastTime
+        if (time == null) return history.startAgain(saved)
+        step(time).let {
+            history.add(it, saved)
+            log?.invoke(it)
+        }
     }
 
     private fun show() {
