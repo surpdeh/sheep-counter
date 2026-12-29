@@ -75,7 +75,7 @@ Say which licence a new dependency has in the PR.
 - The PR's **Verification** section carries the evidence. Anything not checked is marked **inconclusive**.
 - Verification levels:
   1. Claude's cloud machine: counting rules, replayed clips and screen layouts. No usable emulator.
-  2. GitHub Actions emulator on every PR.
+  2. GitHub Actions emulator on every PR that can affect the app. `scripts/needs_emulator.py` decides.
   3. Live emulator on Roger's Linux machine.
   4. Galaxy S22 Ultra: camera, speed, heat and real sheep.
 - No sheep model ships until Roger has reviewed the labelling rules, random label samples, the dataset split, and the comparison with the current model. The deciding measure is count error on held-out clips.

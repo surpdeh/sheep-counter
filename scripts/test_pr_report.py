@@ -53,6 +53,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("CI failed", text)
         self.assertIn("look at the run log", text)
 
+    def test_skipped_emulator_is_explained_and_passes(self):
+        with results() as directory:
+            text = report(directory, {**PASSED, "EMULATOR_RESULT": "skipped", "EMULATOR_REASON": "only docs changed"})
+        self.assertIn("CI passed", text)
+        self.assertIn("| Emulator tests | skipped, because only docs changed |", text)
+
     def test_partial_result_file_is_skipped(self):
         with results('<testcase classname="a.B" name="works"/>') as directory:
             pathlib.Path(directory, "partial.xml").write_text("")

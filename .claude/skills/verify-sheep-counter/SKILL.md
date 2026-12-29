@@ -25,12 +25,15 @@ blocks are the commands that `drive prove` and GitHub Actions run, so the map ca
 | 1 | Any computer, with no phone or emulator | `drive prove --level 1 --all` |
 | 2 | An emulator or phone that `adb devices` lists | `drive prove --level 2 --all` |
 | 2, live on Roger's machine | Its emulator, for agents that need to tap, look and retry | Connect with Remote Control, then follow [`docs/live-emulator.md`](../../../docs/live-emulator.md) |
-| 2, from a Claude cloud machine | The GitHub Actions emulator, on every PR | Push, wait for the run, then `drive ci` |
+| 2, from a Claude cloud machine | The GitHub Actions emulator, on a PR that can affect the app | Push, wait for the run, then `drive ci` |
 
 A Claude cloud machine cannot run the emulator. Do not install one there. `drive doctor`, `drive launch` and
 `drive cleanup` say **inconclusive** there, because there is no device. That is expected, and there is nothing to clean up.
 
 If Roger's machine is off or not connected, say so in your report. Then push and use `drive ci` instead.
+
+GitHub Actions skips the emulator when a change cannot affect the app, and after a merge whose files already passed in
+the pull request. `scripts/needs_emulator.py` decides. `drive ci` then says that the emulator job was skipped.
 
 ## Results
 

@@ -30,6 +30,7 @@ jobs:
         run: |
           python3 scripts/test_check_media.py -v
           python3 scripts/test_pr_report.py -v
+          python3 scripts/test_needs_emulator.py -v
           python3 .claude/skills/verify-sheep-counter/test_drive.py -v
 
       - name: Media check
@@ -132,7 +133,34 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # Emulator minutes are most of what this repository uses, so runs that cannot tell anything new are skipped.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      emulator: ${{ steps.emulator.outputs.needed }}
+      reason: ${{ steps.emulator.outputs.reason }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the emulator is needed
+        id: emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A pull request is checked out merged into its base, which is then the first parent.
+          python3 scripts/needs_emulator.py "${BEFORE:-HEAD^1}" HEAD | tee -a "$GITHUB_OUTPUT"
+
   emulator:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.emulator != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -208,7 +236,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: build/evidence/screenshot.png
+          path: build/evidence/verify/open-the-app/level-2/live.png
           archive: false
           if-no-files-found: ignore
           overwrite: true
@@ -219,7 +247,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: build/evidence/recording.mp4
+          path: build/evidence/verify/open-the-app/level-2/recording.mp4
           archive: false
           if-no-files-found: ignore
           overwrite: true
@@ -274,7 +302,6 @@ jobs:
         with:
           name: emulator-results
           path: |
-            build/evidence/*.txt
             */build/outputs/androidTest-results/
             */build/reports/androidTests/
           if-no-files-found: ignore
@@ -282,7 +309,7 @@ jobs:
           retention-days: 30
 
   report:
-    needs: [build, emulator]
+    needs: [build, scope, emulator]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -302,6 +329,7 @@ jobs:
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           EMULATOR_RESULT: ${{ needs.emulator.result }}
+          EMULATOR_REASON: ${{ needs.scope.outputs.reason }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           APK_URL: ${{ needs.build.outputs.apk-url }}

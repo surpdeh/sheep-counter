@@ -387,7 +387,8 @@ def ci(args):
         print(f"Job {job['name']}: {job['conclusion']}")
         level = {"build": 1, "emulator": 2}.get(job["name"])
         if level:
-            log = gh(f"repos/{repo}/actions/jobs/{job['id']}/logs").decode(errors="replace")
+            # A skipped job has no log, so each of its features is inconclusive.
+            log = "" if job["conclusion"] == "skipped" else gh(f"repos/{repo}/actions/jobs/{job['id']}/logs").decode(errors="replace")
             for feature in args.features or all_features():
                 if level in commands_by_level(feature):
                     text, status = transcript(log, feature, level)

@@ -5,7 +5,7 @@
 
 RESULTS_DIR holds JUnit XML files and the result.json files of the feature map
 (.claude/skills/verify-sheep-counter) at any depth. Everything else comes from the
-environment: BUILD_RESULT, EMULATOR_RESULT, COMMIT, RUN_URL, APK_URL,
+environment: BUILD_RESULT, EMULATOR_RESULT, EMULATOR_REASON, COMMIT, RUN_URL, APK_URL,
 SCREENSHOT_URL, RECORDING_URL, REPLAY_URL, DETECTION_URL, CAMERA_URL and
 BENCHMARK_URL.
 """
@@ -58,11 +58,13 @@ def code(text):
 
 def report(results_dir, env):
     run, failed = read_tests(results_dir)
+    build, emulator = env.get("BUILD_RESULT"), env.get("EMULATOR_RESULT")
+    is_skipped = emulator == "skipped"
     jobs = [
-        ("Lint, unit tests and APK", env.get("BUILD_RESULT")),
-        ("Emulator tests and launch", env.get("EMULATOR_RESULT")),
+        ("Lint, unit tests and APK", build),
+        ("Emulator tests", f"skipped, because {env.get('EMULATOR_REASON')}" if is_skipped else emulator),
     ]
-    passed = not failed and all(result == "success" for _, result in jobs)
+    passed = not failed and build == "success" and (is_skipped or emulator == "success")
     lines = [MARKER, f"### CI {'passed' if passed else 'failed'} for {env.get('COMMIT', '')[:7]}", ""]
     lines += ["| Job | Result |", "| --- | --- |"]
     lines += [f"| {name} | {result or 'unknown'} |" for name, result in jobs]
