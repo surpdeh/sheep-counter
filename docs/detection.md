@@ -50,9 +50,23 @@ It then waits up to 5 minutes for the phone to cool, compares the model with the
 GPU, or on the CPU if the GPU cannot run it.
 In the result, `heat` is Android's thermal status, where 0 is none and 3 is severe.
 
-No phone has timed the tracker yet.
-
 ## Results on the Galaxy S22 Ultra
+
+### Second run
+
+28 December 2026, unplugged, commit `3e0b9e6` or later. The result file does not name its commit. YOLO26s on the GPU for
+10 minutes, from a cool phone. It matched the desktop and ran wholly on the GPU.
+
+| Part of the run | Frames a second | Median detection | Heat |
+| --- | --- | --- | --- |
+| First 10 seconds | 29.5 | 32.6 ms | 0 |
+| All 10 minutes | 15.1 | 70.1 ms | 0 to 3 |
+| Last 10 seconds | 13.1 | 74.3 ms | 3 |
+
+- The speed fell for the first 2 minutes, then stayed between 13 and 14 frames a second.
+- The tracker took 1.2 ms a frame (median) and 2.1 ms (slowest 5%), with 110 objects on average. The limit is 5 ms.
+
+### First run
 
 28 December 2026, unplugged, commit `32b3367`. Both models matched the desktop and ran wholly on the GPU. Input 640 by
 640, 8-bit weights, 16-bit floats.
@@ -68,7 +82,7 @@ No phone has timed the tracker yet.
 - The 10-minute run began on a hot phone and stayed between 11 and 11.5 frames a second. It misses the target of 15.
 - The 30-second GPU runs read low, because each counts about 3 seconds in which the model was still loading.
 - YOLO26n has no 10-minute result.
-- Commit `c0d581d` moved the camera work off the detector's thread to raise the speed. No phone has measured it yet.
+- Commit `c0d581d` moved the camera work off the detector's thread after this run. The second run has it.
 
 **Decision:** Roger accepted YOLO26s at 11 frames a second on 28 December 2026. YOLO26n is faster, but it found no sheep
 in a photo of a distant mob where YOLO26s did. The app no longer holds YOLO26n.
