@@ -69,3 +69,4 @@ app/src/testDebug/screenshots/CountingUndo-UprightLargeText.png  # Drawn by Scre
 detect/src/androidTest/assets/moving-objects.mp4  # Pans over the reference picture below, same licences
 detect/src/androidTest/assets/passing-objects.mp4  # scripts/passing-objects.sh, from the reference picture below, same licences
 testing/src/main/resources/reference/picture.jpg  # scripts/desktop-reference.py, from scikit-image: astronaut (NASA, public domain), chelsea and coffee (CC0)
+feedback/src/androidTest/assets/turned.mp4  # Drawn by ffmpeg (testsrc2), turned a quarter, one sync frame a second
