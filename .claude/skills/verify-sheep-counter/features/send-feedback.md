@@ -64,11 +64,12 @@ one_issue() {
   [ "$(issues "$1")" = 1 ]
 }
 
-# Types $2 into the field named $1, and puts the keyboard away.
+# Types $2 into the field named $1, and puts the keyboard away once all of it is there.
 fill() {
   drive tap "$1"
   sleep 2
-  adb shell input text "$2"
+  adb shell input text "${2// /%s}"
+  drive wait "$2"
   if adb shell dumpsys input_method | grep "mInputShown=true"; then drive key back; fi
 }
 
@@ -100,7 +101,7 @@ drive wait "Recording saved"
 adb shell cmd connectivity airplane-mode enable
 drive record
 drive tap "Feedback"
-fill "What went wrong?" "Added%sone%stoo%smany"
+fill "What went wrong?" "Added one too many"
 fill "Tester key" "local-test-key"
 drive screenshot form
 grep "The video stays private." "$OUT/form.txt"
@@ -132,7 +133,7 @@ stop_service
 serve cut --cut-first-upload
 drive tap "Back to camera"
 drive tap "Feedback"
-fill "What went wrong?" "Missed%stwo"
+fill "What went wrong?" "Missed two"
 drive tap "Send feedback" --last
 drive wait "Feedback queued"
 one_issue cut
@@ -148,6 +149,7 @@ drive screenshot sent-after-cut
 - `drive launch --fresh` erases the app's data and its recordings, so this block stops there on a real phone.
 - The debug app reads the service's address from its private file `feedback-url`. The release app has no such code, which
   `scripts/check-release.sh` checks. Without the file, a debug app sends to the real service and makes a real issue.
+- A slow emulator still types after `input text` has ended. Closing the keyboard then loses the rest, so `fill` waits for the whole text.
 - `adb reverse` works in airplane mode, so only Android's wait for Wi-Fi holds the report back.
 - **Send feedback** is also the title, so the block taps the last one.
 - After the cut the app tries again in the same job, after 5 and 30 seconds. When those fail too, Android decides when the job
