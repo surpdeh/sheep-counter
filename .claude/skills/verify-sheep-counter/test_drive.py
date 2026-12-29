@@ -92,6 +92,11 @@ class DriveTest(unittest.TestCase):
         self.assertEqual(self.run_drive("tap", "Add one")[0], 0)
         self.assertIn("input tap 200 300", phone.commands)
 
+    def test_double_tap_is_one_command(self):
+        phone = self.connect()
+        self.assertEqual(self.run_drive("tap", "Add one", "--twice")[0], 0)
+        self.assertIn("input tap 200 300; input tap 200 300", phone.commands)
+
     def test_missing_name_fails_and_lists_the_screen(self):
         self.connect()
         code, output = self.run_drive("wait", "Save tally")

@@ -9,6 +9,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 - [Detect objects](./detect-objects.md) covers the labelled boxes, live and on a clip.
 - [Track animals](./track-animals.md) covers one number for each animal, also when it is hidden for a moment.
 - [Live tally](./live-tally.md) covers the count on the camera screen, corrections, reset and undo.
+- [Save tallies](./save-tallies.md) covers saving a count, the list of saved tallies, delete and undo.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the counting line and the tally for clips with a known answer.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.
