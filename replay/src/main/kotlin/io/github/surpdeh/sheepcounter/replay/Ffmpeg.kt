@@ -10,6 +10,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
@@ -22,18 +23,26 @@ class RgbFrame(
     val rgb: ByteArray,
 ) : Frame
 
-/** Reads a video on a computer, with the `ffmpeg` and `ffprobe` commands. [start] returns when the replay ends. */
-class FfmpegFrameSource(private val file: File, private val pace: Pace) : FrameSource<RgbFrame> {
+/**
+ * Reads a video on a computer, with the `ffmpeg` and `ffprobe` commands. [start] returns when the replay ends.
+ *
+ * A picture whose longer side is over [longestSide] is scaled down to it.
+ */
+class FfmpegFrameSource(
+    private val file: File,
+    private val pace: Pace,
+    private val longestSide: Int = Int.MAX_VALUE,
+) : FrameSource<RgbFrame> {
     @Volatile
     private var running = false
 
     override fun start(onFrame: (RgbFrame) -> Unit) {
         running = true
-        val video = probe(file)
+        val video = probe(file).scaledTo(longestSide)
         val pacer = Pacer(pace)
         val rgb = ByteArray(video.width * video.height * 3)
         val process = ffmpeg(
-            "-i", file.path, "-map", "0:v:0", "-fps_mode", "passthrough",
+            "-i", file.path, "-map", "0:v:0", "-fps_mode", "passthrough", "-s", "${video.width}x${video.height}",
             "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
         ).start()
         try {
@@ -109,7 +118,12 @@ private fun SyntheticClip.draw(time: FrameTime): ByteArray {
 private fun pixels(from: Float, to: Float, size: Int): IntRange =
     Math.round(from * size).coerceAtLeast(0) until Math.round(to * size).coerceAtMost(size)
 
-private class Video(val width: Int, val height: Int, val times: List<FrameTime>)
+private class Video(val width: Int, val height: Int, val times: List<FrameTime>) {
+    fun scaledTo(longestSide: Int): Video {
+        val scale = longestSide.toDouble() / maxOf(width, height)
+        return if (scale >= 1) this else Video((width * scale).roundToInt(), (height * scale).roundToInt(), times)
+    }
+}
 
 @Serializable
 private data class Probe(val streams: List<Stream>, val frames: List<ProbedFrame>) {

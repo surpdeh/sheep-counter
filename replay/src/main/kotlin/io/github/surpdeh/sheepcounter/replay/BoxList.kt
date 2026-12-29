@@ -34,7 +34,7 @@ data class Box(
     /** The number of the true animal, when it is known. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val animal: Int? = null,
 ) {
-    constructor(detection: Detection, animal: Int) : this(
+    constructor(detection: Detection, animal: Int? = null) : this(
         detection.box.left,
         detection.box.top,
         detection.box.right,

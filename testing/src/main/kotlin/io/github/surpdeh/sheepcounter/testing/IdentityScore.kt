@@ -18,12 +18,12 @@ data class SceneFrame(
 /** Drops frames so that no more than [framesPerSecond] are left, as a slow phone does. */
 fun List<SceneFrame>.thinnedTo(framesPerSecond: Double): List<SceneFrame> {
     var kept = 0
-    return filter { frame ->
-        val isDue = (frame.time.nanos - first().time.nanos) / 1e9 * framesPerSecond >= kept - 1e-6
-        if (isDue) kept++
-        isDue
-    }
+    return filter { frame -> isDue(frame.time, first().time, kept, framesPerSecond).also { if (it) kept++ } }
 }
+
+/** Whether a phone that has done [kept] frames since [start] is ready for the frame at [time]. */
+fun isDue(time: FrameTime, start: FrameTime, kept: Int, framesPerSecond: Double): Boolean =
+    (time.nanos - start.nanos) / 1e9 * framesPerSecond >= kept - 1e-6
 
 /**
  * How well tracks stay with the true animals.

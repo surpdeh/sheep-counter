@@ -16,6 +16,12 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// The code that reads the model's output is the app's own. The rest of `detect` needs Android.
+sourceSets.main {
+    kotlin.srcDir(rootProject.file("detect/src/main/kotlin"))
+    kotlin.exclude("**/YoloDetector.kt")
+}
+
 application {
     mainClass.set("io.github.surpdeh.sheepcounter.replay.MainKt")
 }

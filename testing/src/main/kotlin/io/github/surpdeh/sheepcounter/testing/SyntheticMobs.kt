@@ -2,6 +2,7 @@ package io.github.surpdeh.sheepcounter.testing
 
 import io.github.surpdeh.sheepcounter.counting.BoundingBox
 import io.github.surpdeh.sheepcounter.counting.Detection
+import io.github.surpdeh.sheepcounter.counting.Direction
 import io.github.surpdeh.sheepcounter.counting.FrameTime
 import kotlin.math.PI
 import kotlin.math.cos
@@ -179,14 +180,20 @@ object SyntheticMobs {
     private fun Random.gaussian() = sqrt(-2 * ln(1 - nextDouble())) * cos(2 * PI * nextDouble())
 }
 
-/** Animals that passed the middle of the frame to the right, minus those that passed it to the left. */
-fun List<SceneFrame>.trueTally(): Int {
-    val sideOf = mutableMapOf<Int, Int>()
-    var tally = 0
-    for ((animal, box) in flatMap { it.animals.entries }) {
-        val side = if (box.left > .5f) 1 else if (box.right < .5f) -1 else continue
-        val before = sideOf.put(animal, side)
-        if (before != null && before != side) tally += side
+/** An animal of a scene that passed the middle of the frame. [direction] is forward when it went to the right. */
+data class ScenePassing(val time: FrameTime, val animal: Int, val box: BoundingBox, val direction: Direction)
+
+/** An animal passes when all of its box is over the middle. */
+fun List<SceneFrame>.truePassings(): List<ScenePassing> {
+    val sideOf = mutableMapOf<Int, Direction>()
+    return flatMap { frame ->
+        frame.animals.mapNotNull { (animal, box) ->
+            val side = if (box.left > .5f) Direction.FORWARD else if (box.right < .5f) Direction.BACKWARD else return@mapNotNull null
+            val before = sideOf.put(animal, side)
+            if (before != null && before != side) ScenePassing(frame.time, animal, box, side) else null
+        }
     }
-    return tally
 }
+
+/** Animals that passed the middle of the frame to the right, minus those that passed it to the left. */
+fun List<SceneFrame>.trueTally(): Int = truePassings().sumOf { it.direction.step }

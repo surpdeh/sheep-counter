@@ -12,6 +12,10 @@ private const val USAGE = """usage:
   replay.sh run --mobs [seed]...                  the same for made-up mobs of a hundred animals
   replay.sh track <clip.mp4|.json>...             follow each animal and print the result as JSON
   replay.sh track --mobs [seed]...                the same for made-up mobs of a hundred animals
+  replay.sh detect <model.tflite> <frames a second> <clip.mp4> <boxes.json>
+                                                  find objects at a phone's speed, and write a box list
+  replay.sh score <set.json>                      compare counts with the truth. See docs/benchmark.md
+  replay.sh score --mobs [seed]...                the same for made-up mobs of a hundred animals
   replay.sh recount <recording.jsonl>...          count the app's recordings again, and fail if one differs"""
 
 fun main(arguments: Array<String>) {
@@ -32,6 +36,15 @@ fun main(arguments: Array<String>) {
                 else -> rest.map { track(File(it)) }
             }
             println(json.encodeToString(reports))
+        }
+        "detect" -> {
+            if (rest.size != 4) fail()
+            val framesPerSecond = rest[1].toDoubleOrNull()?.takeIf { it > 0 } ?: fail()
+            File(rest[3]).writeText(json.encodeToString(detect(File(rest[0]), framesPerSecond, File(rest[2]))))
+        }
+        "score" -> {
+            val clips = if (rest.firstOrNull() == "--mobs") mobClips(seeds(rest.drop(1))) else readClips(File(rest.singleOrNull() ?: fail()))
+            println(json.encodeToString(benchmark(clips)))
         }
         "recount" -> {
             if (rest.isEmpty()) fail()

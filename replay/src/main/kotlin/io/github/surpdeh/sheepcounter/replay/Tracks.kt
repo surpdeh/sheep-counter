@@ -53,7 +53,7 @@ fun trackMobs(seeds: List<Int>): List<TrackReport> = seeds.flatMap { seed ->
     listOf(track("gate mob, seed $seed", SyntheticMobs.gate(seed)), track("two-way mob, seed $seed", SyntheticMobs.twoWay(seed)))
 }
 
-private fun BoxList.scene() = frames.map { frame ->
+internal fun BoxList.scene() = frames.map { frame ->
     SceneFrame(
         time = FrameTime(frame.timeNanos),
         animals = frame.boxes.filter { it.animal != null }.associate { it.animal!! to it.toDetection().box },
