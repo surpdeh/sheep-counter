@@ -24,23 +24,15 @@ SCREEN = """<hierarchy>
 </hierarchy>"""
 
 
-STUCK = """<hierarchy>
-<node text="Wait" content-desc="" resource-id="android:id/aerr_wait" bounds="[0,0][100,50]"/>
-</hierarchy>"""
-
-
 class FakePhone:
-    def __init__(self, devices=("emulator-5554",), emulator=True, installed="this-build", stuck=None):
-        self.devices, self.emulator, self.installed, self.stuck = devices, emulator, installed, stuck
+    def __init__(self, devices=("emulator-5554",), emulator=True, installed="this-build"):
+        self.devices, self.emulator, self.installed = devices, emulator, installed
         self.commands = []
 
     def __call__(self, *args, timeout=None):
         command = " ".join(args).removeprefix("shell ")
         self.commands.append(command)
-        if self.stuck and command == "input tap 50 25":
-            self.stuck = None
         answers = {
-            r"dumpsys window .*": f"mCurrentFocus=Window{{1 u0 Application Not Responding: {self.stuck}}}",
             r"devices": "List of devices attached\n" + "".join(f"{name}\tdevice\n" for name in self.devices),
             r"getprop sys.boot_completed": "1",
             r"getprop ro.build.version.sdk": "34",
@@ -48,7 +40,7 @@ class FakePhone:
             r"pm path .*": "package:/data/app/base.apk",
             r"sha256sum .*": f"{self.installed}  /data/app/base.apk",
             r"pidof .*": "42",
-            r".*uiautomator dump.*": STUCK if self.stuck else SCREEN,
+            r".*uiautomator dump.*": SCREEN,
         }
         return next((text for pattern, text in answers.items() if re.fullmatch(pattern, command)), "").encode()
 
@@ -110,19 +102,6 @@ class DriveTest(unittest.TestCase):
         code, output = self.run_drive("wait", "Save tally")
         self.assertEqual(code, 1)
         self.assertIn("Counting point", output)
-
-    def test_another_app_that_does_not_respond_is_told_to_wait(self):
-        self.connect(stuck="com.android.launcher3")
-        code, output = self.run_drive("wait", "Counting point")
-        self.assertEqual(code, 0)
-        self.assertIn("tapped Wait, because another app is not responding", output)
-
-    def test_the_app_not_responding_is_a_failure(self):
-        phone = self.connect(stuck=drive.PACKAGE)
-        code, output = self.run_drive("wait", "Counting point")
-        self.assertEqual(code, 1)
-        self.assertIn("the app is not responding", output)
-        self.assertNotIn("input tap 50 25", phone.commands)
 
     def test_doctor_rejects_another_build(self):
         self.connect(installed="old-build")

@@ -53,11 +53,6 @@ def screen():
         left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
         names = {node.get("text"), node.get("content-desc"), node.get("resource-id").rpartition("/")[2]}
         nodes.append((names, ((left + right) // 2, (top + bottom) // 2)))
-    wait = next((at for names, at in nodes if "aerr_wait" in names), None)
-    if wait and PACKAGE not in shell("dumpsys window | grep mCurrentFocus || true"):
-        print("note: tapped Wait, because another app is not responding", flush=True)
-        shell("input tap {} {}".format(*wait))
-        return []
     return nodes
 
 
