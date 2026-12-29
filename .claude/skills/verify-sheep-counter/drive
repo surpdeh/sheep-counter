@@ -91,12 +91,13 @@ def describe(nodes):
     return "\n".join(f"  {' | '.join(names)}" for names, _ in nodes) or "  nothing readable: the screen is moving, or empty"
 
 
-def find(name):
+def find(name, last=False):
     seen = []
 
     def look():
         seen[:] = named_nodes()
-        return next((centre for names, centre in seen if name in names), None)
+        centres = [centre for names, centre in seen if name in names]
+        return centres[-1 if last else 0] if centres else None
 
     try:
         return wait_until(f"{name!r} is not on screen", look)
@@ -176,7 +177,7 @@ def wait(args):
 
 
 def tap(args):
-    x, y = find(args.name)
+    x, y = find(args.name, args.last)
     # One command for both taps, because each `drive` takes longer than a double tap.
     shell("; ".join([f"input tap {x} {y}"] * (2 if args.twice else 1)))
     print(f"ok: tapped {args.name!r} {'twice ' if args.twice else ''}at {x},{y}")
@@ -442,7 +443,8 @@ def main():
     command(see, "print the names on screen")
     command(wait, "wait for a name to be on screen", name=dict(name))
     command(tap, "wait for a name, then tap it", name=dict(name),
-            twice={"flag": "--twice", "action": "store_true", "help": "tap it twice, as fast as the device can"})
+            twice={"flag": "--twice", "action": "store_true", "help": "tap it twice, as fast as the device can"},
+            last={"flag": "--last", "action": "store_true", "help": "tap the last one on screen, when a title has the same name"})
     command(key, "press a key", name={"help": "home, back, sleep, wakeup, ..."})
     command(screenshot, "save a picture of the screen and the names on it", name={"help": "file name, without an extension"})
     command(record, "start recording the screen")

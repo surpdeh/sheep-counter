@@ -21,6 +21,7 @@ loader.exec_module(drive)
 SCREEN = """<hierarchy>
 <node text="Counting point" content-desc="" resource-id="" bounds="[0,0][100,50]"/>
 <node text="" content-desc="Add one" resource-id="" bounds="[100,200][300,400]"/>
+<node text="Counting point" content-desc="" resource-id="" bounds="[0,500][100,600]"/>
 </hierarchy>"""
 
 
@@ -96,6 +97,12 @@ class DriveTest(unittest.TestCase):
         phone = self.connect()
         self.assertEqual(self.run_drive("tap", "Add one", "--twice")[0], 0)
         self.assertIn("input tap 200 300; input tap 200 300", phone.commands)
+
+    def test_last_of_two_with_the_same_name_can_be_tapped(self):
+        phone = self.connect()
+        self.run_drive("tap", "Counting point")
+        self.run_drive("tap", "Counting point", "--last")
+        self.assertEqual([command for command in phone.commands if "input" in command], ["input tap 50 25", "input tap 50 550"])
 
     def test_missing_name_fails_and_lists_the_screen(self):
         self.connect()

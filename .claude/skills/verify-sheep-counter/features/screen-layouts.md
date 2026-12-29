@@ -1,7 +1,7 @@
 # Screen layouts
 
 Every screen looks as Roger approved it, sideways and upright, at normal and 200% text. This covers counting,
-recording, saved tallies, feedback and the camera messages, including screens that the app cannot reach yet.
+recording, saved tallies, feedback and the camera messages, including states that are hard to reach on a phone.
 
 ## Sub-features
 

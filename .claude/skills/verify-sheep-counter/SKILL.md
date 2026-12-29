@@ -70,6 +70,7 @@ drive see                    # every name on screen
 drive wait "Counting point"  # up to 30 seconds
 drive tap "Add one"
 drive tap "Save tally" --twice # a double tap
+drive tap "Send feedback" --last # the button, not the title with the same name
 drive key home               # home, back, sleep, wakeup
 ```
 
