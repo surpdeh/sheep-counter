@@ -1,10 +1,12 @@
 package io.github.surpdeh.sheepcounter.capture
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import android.view.Display
@@ -15,11 +17,15 @@ import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoOutput
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.asFlow
@@ -36,6 +42,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -53,7 +61,7 @@ class CameraFrame(time: FrameTime, bitmap: Bitmap, internal val sensorToFrame: M
  * `onFrame` runs on [frameExecutor], which must run one task at a time. While `onFrame` is busy one more frame is made
  * ready for it, and the camera drops the rest, so frames never queue up.
  */
-class LiveCamera(private val context: Context, private val frameExecutor: Executor) : FrameSource<CameraFrame> {
+class LiveCamera(private val context: Context, private val frameExecutor: Executor) : FrameSource<CameraFrame>, VideoSource {
     private val preview = Preview.Builder().setResolutionSelector(fullPicture()).build()
         .apply { surfaceProvider = HiddenSurfaceProvider }
     private val analysis = ImageAnalysis.Builder()
@@ -71,6 +79,14 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
     /** Held while bound, so that a cancelled run cannot unbind the camera after the next run has bound it. */
     private val binding = Mutex()
 
+    /** Adds a use case to the camera while it is bound. */
+    private var bind: ((UseCase) -> Unit)? = null
+    private var unbind: ((UseCase) -> Unit)? = null
+    private var video: Video? = null
+
+    @Volatile
+    private var lastFrame: FrameTime? = null
+
     /**
      * Runs the camera while collected and [owner] is started.
      * It recovers by itself when another app lets go of the camera. After any other failure, collect again.
@@ -84,8 +100,13 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
             try {
                 rotation.onDisplayChanged(Display.DEFAULT_DISPLAY)
                 val camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                bind = { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, it) }
+                unbind = { provider.unbind(it) }
                 emitAll(camera.cameraInfo.cameraState.asFlow().toHealth())
             } finally {
+                stopVideo()
+                bind = null
+                unbind = null
                 provider.unbind(preview, analysis)
                 displays.unregisterDisplayListener(rotation)
             }
@@ -114,6 +135,7 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
     private fun ImageProxy.toFrame(): CameraFrame {
         // CameraX can turn the picture itself, but then CameraX 1.7.0 combines sensorToBufferTransformMatrix
         // in the wrong order, and it only fits a sensor of the same size as the frame.
+        lastFrame = FrameTime(imageInfo.timestamp)
         val turn = turnUpright(Size(width, height), imageInfo.rotationDegrees)
         val sensorToFrame = Matrix(imageInfo.sensorToBufferTransformMatrix).apply { postConcat(turn) }
         return CameraFrame(FrameTime(imageInfo.timestamp), toBitmap().turned(imageInfo.rotationDegrees), sensorToFrame)
@@ -127,6 +149,73 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
         val view = shownIn ?: return null
         val sensorToView = view.sensorToViewTransform ?: return null
         return box.moved(Size(frame.width, frame.height), frame.sensorToFrame, Size(view.width, view.height), sensorToView)
+    }
+
+    override fun startVideo(file: File, listener: VideoListener) {
+        check(video == null) { "Already recording" }
+        val video = Video(file, listener).also { video = it }
+        try {
+            // The camera restarts its streams for this, which takes a moment. It is bound only while recording, because
+            // it would cost speed and heat all the time.
+            checkNotNull(bind) { "The camera is away" }(video.useCase)
+        } catch (e: RuntimeException) {
+            video.end(e)
+        }
+    }
+
+    override fun stopVideo() {
+        video?.stop()
+    }
+
+    private inner class Video(private val file: File, private val listener: VideoListener) {
+        private var encoder: VideoFile? = null
+        private var hasEnded = false
+
+        // CameraX picks a size for its own Recorder only, so the size has to be set through a call that is meant for it.
+        // Its Recorder does not tell when a video starts, which the data file needs.
+        @SuppressLint("RestrictedApi")
+        val useCase: UseCase = VideoCapture.Builder(VideoOutput(::provideSurface)).setResolutionSelector(fullPicture(VideoSize)).build()
+
+        private fun provideSurface(request: SurfaceRequest) {
+            // A second request means that the camera has restarted, and the file cannot go on.
+            if (encoder != null || hasEnded) {
+                request.willNotProvideSurface()
+                return stop()
+            }
+            request.setTransformationInfoListener(context.mainExecutor) { info ->
+                if (encoder != null || hasEnded) return@setTransformationInfoListener
+                try {
+                    val encoder = VideoFile(file, request.resolution, info.rotationDegrees, ::onFirstFrame) { error ->
+                        context.mainExecutor.execute { end(error) }
+                    }
+                    this.encoder = encoder
+                    request.provideSurface(encoder.surface, context.mainExecutor) { encoder.finish() }
+                } catch (e: IOException) {
+                    request.willNotProvideSurface()
+                    end(e)
+                }
+            }
+        }
+
+        private fun onFirstFrame(nanos: Long) {
+            val asleep = SystemClock.elapsedRealtimeNanos() - System.nanoTime()
+            val time = lastFrame?.let { onFrameTimeline(nanos, it, asleep) } ?: FrameTime(nanos)
+            context.mainExecutor.execute { listener.onStarted(time) }
+        }
+
+        /** The encoder finishes the file once the camera has let go of its surface. */
+        fun stop() {
+            unbind?.invoke(useCase)
+            if (encoder == null) end(null)
+        }
+
+        fun end(error: Exception?) {
+            if (hasEnded) return
+            hasEnded = true
+            if (video === this) video = null
+            unbind?.invoke(useCase)
+            listener.onEnded(error)
+        }
     }
 
     private inner class RotationListener : DisplayManager.DisplayListener {
@@ -158,6 +247,9 @@ class LiveCamera(private val context: Context, private val frameExecutor: Execut
 
 /** Enough for a model that takes 640 pixels, with little to copy. */
 private val FrameSize = Size(1280, 960)
+
+/** Shows the same part of the sensor as the frames, so that boxes lie on the same animals. */
+private val VideoSize = Size(1440, 1080)
 
 /** 4:3 is the shape of the whole sensor, so nothing is cut off. */
 private fun fullPicture(size: Size? = null) = ResolutionSelector.Builder()
