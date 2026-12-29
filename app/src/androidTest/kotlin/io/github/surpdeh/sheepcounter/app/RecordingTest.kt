@@ -63,7 +63,8 @@ class RecordingTest {
             val recorded = lastPicture()
             val differences = (-5..5).associateWith { difference(taken.last, recorded, it) }
             val inVideo = videoNanos()
-            // The camera can skip a frame for one of the two, and the video starts and stops a little apart from the frames.
+            // A slow encoder leaves frames out of the video, so not every analysed frame is there. Those that are have the same
+            // time to within a few microseconds. If the two clocks did not agree, fewer than 1 in 100 would match by chance.
             val offsets = taken.times.map { it.nanos - taken.start.nanos }.filter { it in 0..inVideo.last() }
                 .map { nanos -> inVideo.minOf { abs(it - nanos) } / 1_000 }
             val result = "rotation=$rotation analysed=${taken.last.width}x${taken.last.height} " +
@@ -74,7 +75,7 @@ class RecordingTest {
             assertTrue(result, abs(differences.minBy { it.value }.key) <= 1)
             assertTrue(result, differences.getValue(0) < .1)
             assertTrue(result, offsets.size >= 5)
-            assertTrue(result, offsets.count { it <= 2_000 } >= offsets.size * .7)
+            assertTrue(result, offsets.count { it <= 100 } >= offsets.size * .4)
         }
     }
 

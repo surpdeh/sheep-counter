@@ -46,6 +46,25 @@ assert video["analysedFrames"] > 0, video
 CHECK
 }
 
+# Waits until the video and data file of recording number $1 are there.
+recordings() {
+  for attempt in {1..60}; do
+    if [ "$(adb shell ls "$folder" | grep -c jsonl)" = "$1" ]; then return; fi
+    sleep 1
+  done
+  return 1
+}
+
+# Waits until a frame that was taken during the recording has been through the detector.
+analysed() {
+  for attempt in {1..60}; do
+    data="$(adb shell ls "$folder" | tr -d '\r' | grep jsonl | sort | tail -n 1)"
+    if adb shell cat "$folder/$data" | grep '"type":"frame","timeNanos":[0-9]' > /dev/null; then return; fi
+    sleep 1
+  done
+  return 1
+}
+
 drive launch --fresh
 adb shell pm grant io.github.surpdeh.sheepcounter android.permission.CAMERA
 drive launch
@@ -54,7 +73,8 @@ sleep 10
 drive record
 drive tap "Record"
 drive wait "Stop recording"
-sleep 3
+recordings 1
+analysed
 drive tap "Add one"
 drive screenshot recording
 adb shell settings put system user_rotation 1
@@ -74,7 +94,8 @@ if grep -iE 'audio|location' "$OUT/stopped-video.json"; then exit 1; fi
 
 drive tap "Record"
 drive wait "Stop recording"
-sleep 6
+recordings 2
+analysed
 drive key home
 sleep 5
 fetch left 3
@@ -84,7 +105,9 @@ drive wait "Recording saved"
 sleep 5
 drive tap "Record"
 drive wait "Stop recording"
-sleep 8
+recordings 3
+analysed
+sleep 3
 adb shell am force-stop io.github.surpdeh.sheepcounter
 fetch killed 3
 ```
@@ -93,7 +116,8 @@ fetch killed 3
 
 - It needs `ffmpeg` and `ffprobe` on the computer.
 - `drive launch --fresh` erases the app's data and its recordings, so this block stops there on a real phone.
-- The elapsed time changes every second, so the block waits for **Stop recording** and sleeps while it records. Look at
+- An emulator can need 10 seconds for one frame, so the block waits until the data file has one before it goes on.
+- The elapsed time changes every second, so the block waits for **Stop recording**. Look at
   `recording.png` for the time.
 - The emulator's camera shows a still picture, so nothing crosses the line here. `CountLogTest` checks the recount with mobs
   that cross while the recording starts at different moments.
