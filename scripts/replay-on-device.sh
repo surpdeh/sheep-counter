@@ -27,12 +27,14 @@ copied="$(adb shell run-as "$package" sha256sum "files/$name" | cut -d' ' -f1)"
 [ "$copied" = "$(sha256sum "$clip" | cut -d' ' -f1)" ] || { echo "The clip did not copy intact." >&2; exit 1; }
 adb logcat -c
 
-adb shell screenrecord --time-limit 120 /data/local/tmp/screen-recording.mp4 &
+adb shell screenrecord --time-limit 180 /data/local/tmp/screen-recording.mp4 &
 recorder=$!
 sleep 2
 adb shell am start -W -S -n "$package/.app.ReplayActivity" --es clip "$name"
 result=""
-for _ in $(seq 120); do
+# GitHub's machines differ in speed by a factor of two, and the slow ones need over 2 minutes.
+deadline=$((SECONDS + 300))
+while [ "$SECONDS" -lt "$deadline" ]; do
     result="$(adb logcat -d -s Replay:I | grep -E 'Replay of .* (finished|failed)' || true)"
     [ -z "$result" ] || break
     if "$has_coloured_boxes"; then
@@ -49,7 +51,7 @@ adb pull /data/local/tmp/screen-recording.mp4 "$out/replay.mp4"
 adb shell rm /data/local/tmp/screen-recording.mp4
 adb shell run-as "$package" rm "files/$name"
 
-echo "${result:-No result after 2 minutes}" | tee "$out/replay.txt"
+echo "${result:-No result after 5 minutes}" | tee "$out/replay.txt"
 grep -q finished "$out/replay.txt" || { adb logcat -d -s AndroidRuntime; exit 1; }
 if "$has_coloured_boxes"; then
     seen="$(sort -u "$colours" | xargs)"
