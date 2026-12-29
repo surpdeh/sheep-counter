@@ -71,6 +71,21 @@ def wait_until(what, condition):
 
 
 def named_nodes():
+    """What is on screen. Taps Wait first when Android says that another app, such as the home screen, is not responding."""
+    nodes = nodes_on_screen()
+    button = next((centre for names, centre in nodes if "aerr_wait" in names), None)
+    if button is None:
+        return nodes
+    window = shell("dumpsys window | grep -m1 'mCurrentFocus=.*Not Responding' || true")
+    if PACKAGE in window:
+        raise Failed("Android says that the app is not responding")
+    print(f"note: tapped Wait, because another app is not responding: {window.strip()}")
+    shell("input tap {} {}".format(*button))
+    time.sleep(1)
+    return nodes_on_screen()
+
+
+def nodes_on_screen():
     dump = f"{ON_DEVICE}/screen.xml"
     text = shell(f"mkdir -p {ON_DEVICE}; rm -f {dump}; uiautomator dump {dump} >/dev/null 2>&1; cat {dump} 2>/dev/null || true")
     try:
@@ -284,6 +299,7 @@ def prove_on_device(commands, out):
     print(f"Driving {require_ready_device()}")
     os.environ["OUT"] = str(out)
     cleanup(None)
+    named_nodes()  # An earlier "not responding" dialog would cover the app.
     adb("logcat", "-c")
     try:
         code = run_block(commands, out)
@@ -294,8 +310,8 @@ def prove_on_device(commands, out):
             (out / "crash.txt").write_text(crashes)
             raise Failed(f"the app crashed:\n{crashes}")
         if code:
-            screenshot(argparse.Namespace(name="stopped-here"))
             (out / "logcat.txt").write_bytes(adb("logcat", "-d", "-t", "1500"))
+            screenshot(argparse.Namespace(name="stopped-here"))
         return code
     finally:
         cleanup(None)
