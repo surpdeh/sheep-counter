@@ -2,6 +2,7 @@ package io.github.surpdeh.sheepcounter.counting
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
@@ -104,10 +105,12 @@ sealed interface LogLine {
 
         fun encode(line: LogLine): String = json.encodeToString(serializer(), line)
 
+        /** Throws a [SerializationException] when [text] is not a line of a data file. */
+        fun decode(text: String): LogLine = json.decodeFromString(serializer(), text)
+
         /** Leaves out a last line that broke off. */
         fun decodeAll(text: String): List<LogLine> =
-            text.substringBeforeLast('\n', missingDelimiterValue = "").lines().filter { it.isNotEmpty() }
-                .map { json.decodeFromString(serializer(), it) }
+            text.substringBeforeLast('\n', missingDelimiterValue = "").lines().filter { it.isNotEmpty() }.map(::decode)
     }
 }
 
@@ -126,6 +129,31 @@ data class LoggedTrack(val id: Int, val label: String, val box: List<Float>, val
 }
 
 private fun BoundingBox.edges() = listOf(left, top, right, bottom)
+
+/**
+ * What was counted and corrected during a video, from the [lines] of its data file. The tally on the screen can differ,
+ * because it started before the video, and Save and Reset set it to zero.
+ *
+ * It holds one line at a time, because a file can be tens of megabytes. It leaves out a last line that broke off, and
+ * throws a [SerializationException] for any other line that it cannot read.
+ */
+fun countedInVideo(lines: Iterator<String>): Tally {
+    var counted = 0
+    var correction = 0
+    while (lines.hasNext()) {
+        val text = lines.next()
+        val line = try {
+            LogLine.decode(text)
+        } catch (e: SerializationException) {
+            if (lines.hasNext()) throw e else break
+        }
+        if (line is LogLine.AnalysedFrame && line.timeNanos >= 0) {
+            counted += line.events.filterIsInstance<CrossingEvent>().sumOf { Direction.valueOf(it.direction.uppercase()).step }
+        }
+        if (line is LogLine.Correct && line.timeNanos >= 0) correction += line.step
+    }
+    return Tally(counted, correction)
+}
 
 /** What the events of a video say: those that the app recorded, and those that counting the same boxes again gives. */
 data class Recount(val recorded: List<EventRecord>, val recounted: List<EventRecord>, val recordedTally: Tally, val recountedTally: Tally) {
