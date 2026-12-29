@@ -46,6 +46,10 @@ app/src/testDebug/screenshots/TalliesEmpty-Sideways.png  # Drawn by ScreenTest, 
 app/src/testDebug/screenshots/TalliesEmpty-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/TalliesEmpty-Upright.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/TalliesEmpty-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/TalliesUndo-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/TalliesUndo-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/TalliesUndo-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/TalliesUndo-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/CountingSpeed-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/CountingSpeed-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/CountingSpeed-Upright.png  # Drawn by ScreenTest, AGPL-3.0

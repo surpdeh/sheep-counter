@@ -52,6 +52,11 @@
     <string name="saved_tallies">Saved tallies</string>
     <string name="counted">Counted %1$s</string>
     <string name="counted_and_corrected">Counted %1$s, corrected %2$s</string>
+    <string name="saved_count">Saved %1$s</string>
+    <string name="nothing_to_save">Nothing to save</string>
+    <string name="save_failed">Could not save. The count is still here.</string>
+    <string name="delete_tally">Delete tally of %1$s</string>
+    <string name="deleted_count">Deleted %1$s</string>
     <string name="no_tallies_title">No saved tallies yet</string>
     <string name="no_tallies_body">Tap Save tally on the camera screen to keep a count here.</string>
 

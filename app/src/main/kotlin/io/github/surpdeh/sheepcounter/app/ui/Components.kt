@@ -1,22 +1,25 @@
 package io.github.surpdeh.sheepcounter.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -24,20 +27,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.surpdeh.sheepcounter.app.R
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
 
 internal val ControlShape = RoundedCornerShape(10.dp)
 
@@ -93,38 +105,86 @@ internal fun secondaryButtonColors(container: Color = MaterialTheme.colorScheme.
 @Composable
 internal fun controlBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
 
-/** The page behind the tallies and feedback screens: a way back to the camera, a title and scrolling content. */
+internal val UndoTime = 8.seconds
+
+/** Runs [onExpired] once [notice] has been shown for [time], or for longer when the user asked Android for more time. */
 @Composable
-internal fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.(isWide: Boolean) -> Unit) {
+internal fun Timeout(notice: Any, time: Duration, hasControls: Boolean, onExpired: () -> Unit) {
+    val accessibility = LocalAccessibilityManager.current
+    val currentOnExpired by rememberUpdatedState(onExpired)
+    LaunchedEffect(notice) {
+        val millis = time.inWholeMilliseconds
+        delay(accessibility?.calculateRecommendedTimeoutMillis(millis, containsText = true, containsControls = hasControls) ?: millis)
+        currentOnExpired()
+    }
+}
+
+@Composable
+internal fun UndoNotice(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(MaterialTheme.colorScheme.primary, ControlShape)
+            .padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.onPrimary,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        SecondaryButton(stringResource(R.string.undo), onUndo)
+    }
+}
+
+/**
+ * The page behind the tallies and feedback screens: a way back to the camera, a title and scrolling content.
+ * [footer] stays in view below the scrolling part.
+ */
+@Composable
+internal fun Page(
+    title: String,
+    onBack: () -> Unit,
+    footer: (@Composable () -> Unit)? = null,
+    content: LazyListScope.(isWide: Boolean) -> Unit,
+) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.safeDrawingPadding()) {
             val isWide = maxWidth > maxHeight
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = if (isWide) 28.dp else 20.dp, vertical = if (isWide) 16.dp else 24.dp),
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
+            val side = if (isWide) 28.dp else 20.dp
+            Column(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = side, vertical = if (isWide) 16.dp else 24.dp),
                 ) {
-                    SecondaryButton(
-                        label = stringResource(R.string.camera),
-                        description = stringResource(R.string.back_to_camera),
-                        onClick = onBack,
-                    ) {
-                        Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(20.dp).rotate(180f))
-                    }
-                    Text(
-                        title,
-                        Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
+                    item { PageHeader(title, onBack) }
+                    content(isWide)
                 }
-                content(isWide)
+                if (footer != null) Box(Modifier.padding(horizontal = side, vertical = 12.dp)) { footer() }
             }
         }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, onBack: () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        SecondaryButton(
+            label = stringResource(R.string.camera),
+            description = stringResource(R.string.back_to_camera),
+            onClick = onBack,
+        ) {
+            Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(20.dp).rotate(180f))
+        }
+        Text(
+            title,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+        )
     }
 }

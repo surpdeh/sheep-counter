@@ -37,16 +37,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,7 +56,6 @@ import androidx.compose.ui.unit.sp
 import io.github.surpdeh.sheepcounter.app.R
 import io.github.surpdeh.sheepcounter.app.Reset
 import io.github.surpdeh.sheepcounter.counting.Tally
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 
@@ -129,7 +124,7 @@ data class CountingActions(
 /** The screen the app opens to. [cameraPreview] fills the area that object boxes are measured against. */
 @Composable
 fun CountingScreen(state: CountingUiState, actions: CountingActions, cameraPreview: @Composable () -> Unit) {
-    if (state.undoableReset != null) UndoTimeout(state.undoableReset, actions.onUndoExpired)
+    if (state.undoableReset != null) Timeout(state.undoableReset, UndoTime, hasControls = true, actions.onUndoExpired)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
             if (maxWidth > maxHeight) {
@@ -180,17 +175,6 @@ fun CountingScreen(state: CountingUiState, actions: CountingActions, cameraPrevi
 }
 
 @Composable
-private fun UndoTimeout(reset: Reset, onExpired: () -> Unit) {
-    val accessibility = LocalAccessibilityManager.current
-    val currentOnExpired by rememberUpdatedState(onExpired)
-    LaunchedEffect(reset) {
-        val millis = 8_000L
-        delay(accessibility?.calculateRecommendedTimeoutMillis(millis, containsText = true, containsControls = true) ?: millis)
-        currentOnExpired()
-    }
-}
-
-@Composable
 private fun safeSides(sides: WindowInsetsSides) = WindowInsets.safeDrawing.only(sides)
 
 @Composable
@@ -221,7 +205,9 @@ private fun CameraStatus(state: CountingUiState, actions: CountingActions, modif
             }
         }
         if (state.message != null) Message(state.message)
-        if (state.undoableReset != null) UndoNotice(state.undoableReset, actions.onUndoReset)
+        if (state.undoableReset != null) {
+            UndoNotice(stringResource(R.string.reset_from, formatCount(state.undoableReset.from.total)), actions.onUndoReset)
+        }
         if (state.speed != null) SpeedChip(state.speed)
         when (state.camera) {
             is CameraState.Live -> Unit
@@ -341,25 +327,6 @@ private fun Message(text: String) {
         color = MaterialTheme.colorScheme.onPrimary,
         style = MaterialTheme.typography.titleSmall,
     )
-}
-
-@Composable
-private fun UndoNotice(reset: Reset, onUndo: () -> Unit) {
-    Row(
-        Modifier
-            .background(MaterialTheme.colorScheme.primary, ControlShape)
-            .padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.reset_from, formatCount(reset.from.total)),
-            Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
-            color = MaterialTheme.colorScheme.onPrimary,
-            style = MaterialTheme.typography.titleSmall,
-        )
-        SecondaryButton(stringResource(R.string.undo), onUndo)
-    }
 }
 
 @Composable
