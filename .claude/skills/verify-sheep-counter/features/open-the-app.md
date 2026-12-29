@@ -42,7 +42,8 @@ drive stop
 - On a new install, Android's own camera dialog is in front of the app. Tap it by resource id, because its wording
   changes between Android versions.
 - The first camera picture can take over 5 seconds on the emulator, and it has no name to wait for. That is why this
-  block sleeps before each screenshot. Look at `live.png` and `back-again.png` for the picture itself.
+  block sleeps before each screenshot. GitHub Actions links `live.png` and `recording.mp4` in the pull
+  request. Look at `live.png` and `back-again.png` for the picture itself.
 - Android takes a moment to leave the app after the home key, longer while the emulator's CPU runs the detector. That is
   why the block looks again for up to 30 seconds.
 - To skip the dialog in another feature, run

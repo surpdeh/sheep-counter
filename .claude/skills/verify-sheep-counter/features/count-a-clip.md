@@ -2,7 +2,7 @@
 
 The counting engine finds the direction in which the animals walk, and locks a line at right angles to it through the
 counting point. It adds one for each animal that passes the line, and subtracts one that comes back. Clips with known
-tallies check it on a computer, and the debug app counts a clip on the same screen as the camera.
+tallies check it on a computer. The debug app also counts a clip, on the same screen as the camera.
 [Live tally](./live-tally.md) covers that screen.
 
 ## Sub-features
@@ -11,7 +11,6 @@ tallies check it on a computer, and the debug app counts a clip on the same scre
 - `count-boxes` does the same from each list of boxes, with no video.
 - `count-same` gives exactly the same result when a clip is counted again.
 - `count-mobs` counts made-up mobs of a hundred through the mistakes of a detector, with no larger error than today.
-- `count-device` counts the objects of a real clip in the debug app, and shows the line and the tally.
 
 ## How to get to it (user POV)
 
@@ -41,18 +40,13 @@ for result in mobs:
 PY
 ```
 
-```sh level-2
-bash scripts/replay-on-device.sh detect/src/androidTest/assets/passing-objects.mp4 "$OUT"
-grep "found .*cat.*person.* tally 2$" "$OUT/replay.txt"
-```
-
 ## Gotchas
 
 - The detector of the synthetic clips finds only their coloured boxes. A pass says nothing about real sheep.
 - In a two-way mob the first animals decide which way is forward, so the tally can come out negative. The check looks at its
   size only. The errors of the two ways partly cancel out in a tally, so it looks better than the tracking is.
 - The mistakes of the mobs are guesses. They compare one engine with another, and do not predict a count of sheep.
-- In `passing-objects.mp4` a person and two cats pass to the right, and the second cat comes back, so the true tally is 2.
+- [Live tally](./live-tally.md) counts a clip in the debug app. In that clip, `passing-objects.mp4`, a person and two cats
+  pass to the right, and the second cat comes back, so the true tally is 2.
   `scripts/passing-objects.sh` draws it. Look at `replay.mp4` for the line and the tally.
-- `replay-on-device.sh` makes its own recording. Do not run `drive record` at the same time.
 - The videos need `ffmpeg`.
