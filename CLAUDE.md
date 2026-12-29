@@ -24,7 +24,8 @@ bash scripts/replay.sh run --mobs 1 2 3                   # count made-up mobs o
 bash scripts/replay.sh track build/clips/*.mp4             # follow each animal, print JSON
 bash scripts/replay.sh recount sheep-….jsonl               # count a recording of the app again, see docs/recording.md
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
-bash scripts/check-release.sh                             # no replay entry point in the release app
+bash scripts/check-release.sh                             # no replay entry point or test service in the release app
+node backend/feedback/scripts/serve-local.mjs --key K --issues F.json # feedback service on this computer, see its README
 python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
 python3 scripts/camera_flow.py                            # camera states; clears the app's data, needs an emulator
 ```
@@ -38,7 +39,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 | `replay` | Command-line clip maker and runner. Not in the app | No |
 | `detect` | `Detector` implementations | Yes |
 | `capture` | Camera and video, `FrameSource` implementations | Yes |
-| `feedback` | Sending feedback | Yes |
+| `feedback` | Stored reports, and the jobs that send them | Yes |
 | `app` | Screens (Jetpack Compose) and wiring | Yes |
 
 `backend/feedback` is the feedback service, a Cloudflare Worker in TypeScript. Its [README](backend/feedback/README.md) has its commands, API and setup.

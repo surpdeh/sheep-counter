@@ -5,13 +5,17 @@
 - `sheep-2026-12-29-131205.mp4`: H.264, 1440 by 1080, with no boxes on it and no sound. About 45 MB a minute.
 - `sheep-2026-12-29-131205.jsonl`: the data file, with what the app saw and counted.
 
-Neither holds the location. They stay in the app's own folder on the phone, and are deleted with the app. Connect the phone to
-a computer to copy them, from `Android/data/io.github.surpdeh.sheepcounter/files/recordings`. Videos of real sheep are
+Neither holds the location. They stay in the app's own folder on the phone, and are deleted with the app. A video leaves the
+phone only when the tester sends it with **Feedback**. It then goes to a private bucket, and the count, the app and model versions
+and the phone's model go into a public issue. The data file is never sent. A video over 500 MiB, about 11 minutes, is cut to its
+last part first, and the recording stays as it is. See the [feedback service](../backend/feedback/README.md).
+
+Connect the phone to a computer to copy them, from `Android/data/io.github.surpdeh.sheepcounter/files/recordings`. Videos of real sheep are
 private: do not attach them to an issue or a PR.
 
 A recording ends by itself, and is kept, when:
 
-- the app leaves the camera screen, such as for a call, the lock screen or the list of tallies
+- the app leaves the camera screen, such as for a call, the lock screen, the list of tallies or the feedback form
 - less than 200 MB is free on the phone. It does not start with less than 500 MB.
 - Android reports critical heat, one level above what counting alone reaches on the Galaxy S22 Ultra
 - the app is closed or crashes. The video plays up to its last second. After about ten minutes of recording, up to a sixth

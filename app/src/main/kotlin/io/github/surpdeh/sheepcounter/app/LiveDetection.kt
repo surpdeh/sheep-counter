@@ -44,7 +44,7 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
     val recorder = Recorder(
         camera,
         count,
-        folder = { application.getExternalFilesDir("recordings") },
+        folder = application::recordingsFolder,
         phone = object : PhoneLimits {
             private val power = application.getSystemService(PowerManager::class.java)
             override val freeBytes get() = application.getExternalFilesDir(null)?.usableSpace ?: 0

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -80,7 +81,7 @@ class ScreenTest(private val screen: SampleScreen, private val layout: Layout) {
     @Test
     fun textFitsWithoutCuttingOrSplittingWords() {
         show()
-        val problems = nodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)).mapNotNull { node ->
+        val problems = texts().mapNotNull { node ->
             val text = node.textLayout()
             val content = text.layoutInput.text.text
             val splitsWord = (0 until text.lineCount - 1).any { line ->
@@ -108,7 +109,10 @@ class ScreenTest(private val screen: SampleScreen, private val layout: Layout) {
         show()
         val minimum = with(compose.density) { 48.dp.toPx() }
         val tooSmall = nodes(hasClickAction()).filter {
-            it.touchBoundsInRoot.width < minimum || it.touchBoundsInRoot.height < minimum
+            // The bounds of a control that is partly scrolled out of view leave out that part.
+            val isCutOff = !it.isFullyVisible() && it.canScrollIntoView()
+            val touch = if (isCutOff) it.size.toSize() else it.touchBoundsInRoot.size
+            touch.width < minimum || touch.height < minimum
         }
         assertEquals(emptyList<SemanticsNode>(), tooSmall)
     }
@@ -117,7 +121,7 @@ class ScreenTest(private val screen: SampleScreen, private val layout: Layout) {
     fun textMeetsAaContrast() {
         show()
         val picture = compose.onRoot().captureToImage().asAndroidBitmap()
-        val tooFaint = nodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)).mapNotNull { node ->
+        val tooFaint = texts().mapNotNull { node ->
             if (!node.isFullyVisible()) return@mapNotNull null
             val ratio = textContrast(picture, node)
             if (ratio < 4.5) "%.2f: %s".format(ratio, node.textLayout().layoutInput.text) else null
@@ -151,6 +155,10 @@ class ScreenTest(private val screen: SampleScreen, private val layout: Layout) {
 
     private fun nodes(matcher: SemanticsMatcher) =
         compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+
+    /** Leaves out a text field that is still empty. */
+    private fun texts() =
+        nodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)).filter { it.textLayout().layoutInput.text.isNotEmpty() }
 
     private fun SemanticsNode.textLayout(): TextLayoutResult = buildList {
         config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(this)

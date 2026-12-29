@@ -40,7 +40,7 @@ import kotlin.time.TimeMark
 
 /** The counting screen with the phone's camera behind it. The camera runs only while this is shown. */
 @Composable
-internal fun LiveCountingScreen(detection: LiveDetection, message: String?, actions: CountingActions) {
+internal fun LiveCountingScreen(detection: LiveDetection, message: String?, hasVideoForFeedback: Boolean, actions: CountingActions) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val permission = rememberCameraPermission()
@@ -87,6 +87,7 @@ internal fun LiveCountingScreen(detection: LiveDetection, message: String?, acti
             cameraState,
             state.tally,
             recording = (recording as? RecordingState.Running)?.let { rememberElapsed(it.since) },
+            hasVideoForFeedback = hasVideoForFeedback,
             message = message ?: notice?.let { stringResource(it.end.message) },
             undoableReset = state.reset,
             speed = speed,

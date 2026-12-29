@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sending_channel">Sending feedback</string>
+    <string name="sending_notification">Sending feedback</string>
+</resources>

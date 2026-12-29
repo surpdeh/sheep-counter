@@ -3,9 +3,12 @@ package io.github.surpdeh.sheepcounter.app.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +49,17 @@ class CountingActionsTest {
         val controls = listOf("Save tally", "Tallies", "Record", "Feedback", "Add one", "Subtract one", "Reset", "Undo")
         controls.forEach { control(it).performClick() }
         assertEquals(controls, calls)
+    }
+
+    @Test
+    fun feedbackWithoutAVideoTellsScreenReadersWhy() {
+        var hasVideo by mutableStateOf(false)
+        compose.setContent {
+            SheepCounterTheme { CountingScreen(CountingUiState(CameraState.Live(), Tally(), hasVideoForFeedback = hasVideo), actions) {} }
+        }
+        control("Feedback").assertIsNotEnabled().assert(hasStateDescription("Record a video first"))
+        hasVideo = true
+        control("Feedback").assertIsEnabled().assert(!hasStateDescription("Record a video first"))
     }
 
     @Test

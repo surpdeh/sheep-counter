@@ -7,6 +7,7 @@
     <string name="record">Record</string>
     <string name="stop_recording">Stop recording</string>
     <string name="feedback">Feedback</string>
+    <string name="record_first">Record a video first</string>
 
     <string name="subtract_one">−1</string>
     <string name="subtract_one_description">Subtract one</string>
@@ -75,6 +76,39 @@
     <string name="feedback_video_private">The video stays private.</string>
     <string name="duration_minutes_seconds">%1$d min %2$d s</string>
     <string name="duration_seconds">%1$d s</string>
+    <string name="feedback_reading_video">Getting the video ready</string>
+    <string name="feedback_last_part">This video is too long to send whole. About the last %1$d min will be sent.</string>
+    <string name="feedback_write_first">Write what went wrong first</string>
+    <string name="feedback_key_first">Enter your tester key first</string>
+    <string name="feedback_not_stored">Could not save the feedback. The phone may be full.</string>
+    <string name="feedback_mobile_data">Also send on mobile data</string>
+    <string name="choose_another_recording">Choose another recording</string>
+    <string name="choose_recording">Choose a recording</string>
+    <string name="recording_size">%1$d MB</string>
+    <string name="recording_size_chosen">%1$d MB, chosen now</string>
+    <string name="back">Back</string>
+    <string name="back_to_feedback">Back to feedback</string>
+
+    <string name="tester_key">Tester key</string>
+    <string name="tester_key_note">You got it with the app. It stays on this phone.</string>
+    <string name="tester_key_refused">The service did not accept the last key. Enter a new one.</string>
+    <string name="save_key">Save key</string>
+
     <string name="feedback_queued">Feedback queued</string>
-    <string name="feedback_queued_body">It will upload when the phone has a signal. You can keep counting.</string>
+    <string name="feedback_queued_wifi">It will upload when the phone has Wi-Fi. You can keep counting.</string>
+    <string name="feedback_queued_any">It will upload when the phone has a signal. You can keep counting.</string>
+    <string name="your_feedback">Your feedback</string>
+    <string name="show_reports">Show earlier feedback</string>
+    <string name="report_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="report_waiting_any">Waiting for a connection</string>
+    <string name="report_sending">Sending</string>
+    <string name="report_sent">Sent</string>
+    <string name="report_sent_issue">Sent as issue %1$d</string>
+    <string name="open_issue">Open</string>
+    <string name="open_issue_description">Open issue %1$d</string>
+    <string name="try_again">Try again</string>
+    <string name="report_key_refused">Not sent. The tester key was not accepted.</string>
+    <string name="report_video_missing">Not sent. The video is missing or cannot be read.</string>
+    <string name="report_no_space">Not sent. The phone has no room to shorten the video. Free up 650 MB.</string>
+    <string name="report_refused">Not sent. The service did not accept it.</string>
 </resources>

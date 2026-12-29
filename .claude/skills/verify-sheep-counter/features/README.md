@@ -11,6 +11,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 - [Live tally](./live-tally.md) covers the count on the camera screen, corrections, reset and undo.
 - [Save tallies](./save-tallies.md) covers saving a count, the list of saved tallies, delete and undo.
 - [Record video](./record-video.md) covers recording while counting, the data file, and recordings that are cut short.
+- [Send feedback](./send-feedback.md) covers reporting a wrong count with a recording, also with no connection.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the counting line and the tally for clips with a known answer.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.
