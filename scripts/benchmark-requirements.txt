@@ -1,0 +1,3 @@
+# Only `benchmark.py report` and `try` use these. None of them ship in the app.
+-r dataset-requirements.txt
+ai-edge-litert==2.5.0  # Apache-2.0

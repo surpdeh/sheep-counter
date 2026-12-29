@@ -23,6 +23,7 @@ bash scripts/replay.sh run build/clips/*.mp4              # count clips, print J
 bash scripts/replay.sh run --mobs 1 2 3                   # count made-up mobs of a hundred
 bash scripts/replay.sh track build/clips/*.mp4             # follow each animal, print JSON
 bash scripts/replay.sh recount sheep-….jsonl               # count a recording of the app again, see docs/recording.md
+python3 scripts/benchmark.py report                       # how far the app's counts are from the truth, see docs/benchmark.md
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point in the release app
 python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
@@ -55,6 +56,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 
 - Photos, video and frames of real sheep stay in private storage. They never go in the repo, issues, PRs or public logs, unless openly licensed.
 - Model weights are not committed.
+- Benchmark clips are never used for training. `scripts/benchmark.py` keeps them apart.
 - Do not use drone footage for training or testing. The app is used from hand or gate height.
 - No keys or tokens in the app or the repo.
 

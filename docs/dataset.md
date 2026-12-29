@@ -145,6 +145,7 @@ gives out training files, and it refuses until a review has passed and its datas
 - `unclear` boxes are not sampled.
 - At most 5% of each group may be wrong. A box that Roger had to fix counts as wrong.
 - Labels that failed cannot be sampled again until they are corrected.
+- `training` leaves out training pictures from any day on which a [benchmark clip](benchmark.md) was filmed.
 - The split names whole recording days, so pictures of one day are never on both sides. The proposed split moves the smallest days to test until it has a fifth of the frames.
 
 ## What is in the bucket
@@ -157,6 +158,7 @@ gives out training files, and it refuses until a review has passed and its datas
 | `reviews/` | `<review>/batch.json`, the samples, `results.json`, the decisions with their times and dataset version, and `approval.json`, the approved split |
 | `datasets/` | `<name>.json`, one for each version |
 | `models/` | Model weights |
+| `benchmark/` | Clips with true counts, and their records. They are never used for training. See [benchmark.md](benchmark.md) |
 
 - Originals keep whatever location the camera wrote. Frames are re-encoded from pixels alone, so they carry no location or other metadata.
 - For a video, the tool looks at a frame every 0.5 seconds (`--every`). It keeps a frame if at least 5% of the picture (`--min-change`) differs from every frame already kept.

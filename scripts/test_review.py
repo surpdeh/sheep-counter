@@ -292,6 +292,15 @@ class ReviewTest(unittest.TestCase):
                 label = out / side / "labels" / f"{image.stem}.json"
                 self.assertEqual(label.read_bytes(), (self.store / f"labels/{key}/fixed-1.json").read_bytes())
 
+    def test_training_leaves_out_days_with_a_benchmark_clip(self):
+        self.record("r1", decide(self.batch()), SPLIT)
+        clip = self.store / "benchmark/abc.json"
+        clip.parent.mkdir()
+        clip.write_text(json.dumps({"sha256": "abc", "recorded_on": LAST}))
+        self.assertIn("left out 1 frames", self.ok("training", "r1", self.dir / "out"))
+        self.assertEqual(len(list((self.dir / "out/train/images").iterdir())), 3)
+        self.assertEqual(len(list((self.dir / "out/test/images").iterdir())), 1)
+
     def test_training_refuses_a_failed_review(self):
         decisions = decide(self.batch(), dict.fromkeys(self.ids("p", 6), "wrong"))
         self.assertIn("cannot be approved", self.record_refused("r1", decisions, SPLIT))
