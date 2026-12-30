@@ -19,6 +19,7 @@ import sys
 import typing
 import zoneinfo
 
+from benchmark import benchmark_days
 from dataset import DatasetError, dataset_name, get_json, open_store, put_json_new, to_json
 from labels import (
     BAND_NAMES,
@@ -559,12 +560,16 @@ def run_training(store, args):
     version = reviewed_dataset(store, batch)
     refuse_failed_labels(store, version, batch["revision"])
     hashes = file_hashes(version)
+    held_out = benchmark_days(store)
     totals = collections.Counter()
     for side in (TRAIN, TEST):
         for folder in ("images", "labels"):
             (target / side / folder).mkdir(parents=True)
     for frame in read_frames(store, version, batch["revision"], timezone):
         side, name = split[frame.day], frame_id(frame.key).replace("/", "-")
+        if side == TRAIN and frame.day in held_out:
+            totals["left out"] += 1
+            continue
         labels = label_key(frame.key, batch["revision"])
         (target / side / "images" / f"{name}.jpg").write_bytes(read_checked(store, frame.key, hashes[frame.key]))
         (target / side / "labels" / f"{name}.json").write_bytes(read_checked(store, labels, hashes[labels]))
@@ -572,6 +577,8 @@ def run_training(store, args):
     source = {field: batch[field] for field in ("dataset", "dataset_sha256", "revision")}
     (target / "review.json").write_bytes(to_json({"batch": args.name, **source, "split": split}))
     print(f"wrote {totals[TRAIN]} frames to train and {totals[TEST]} to test")
+    if totals["left out"]:
+        print(f"left out {totals['left out']} frames from days with a benchmark clip")
 
 
 def time_zone(text):

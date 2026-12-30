@@ -2,10 +2,10 @@ name: dataset
 
 on:
   pull_request:
-    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", "scripts/*benchmark*", ".github/workflows/dataset.yml"]
   push:
     branches: [main]
-    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", ".github/workflows/dataset.yml"]
+    paths: ["scripts/*dataset*", "scripts/*labels*", "scripts/*review*", "scripts/*benchmark*", ".github/workflows/dataset.yml"]
 
 permissions:
   contents: read
@@ -37,6 +37,9 @@ jobs:
 
       - name: Label review tests
         run: python3 scripts/test_review.py -v
+
+      - name: Benchmark tool tests
+        run: python3 scripts/test_benchmark.py -v
 
       - name: Review page tests
         run: python3 scripts/test_review_page.py -v

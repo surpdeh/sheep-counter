@@ -5,4 +5,5 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 "$root/gradlew" -q -p "$root" :replay:installDist
+export SHEEP_SCRIPTS="$root/scripts"
 exec "$root/replay/build/install/replay/bin/replay" "$@"

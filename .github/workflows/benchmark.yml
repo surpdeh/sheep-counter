@@ -1,0 +1,66 @@
+name: benchmark
+
+# Real clips need the secrets below, from an R2 token that can only read. Without them, only generated clips are counted.
+# The report holds numbers only.
+on:
+  schedule:
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A night without a merge costs one minute only. The margin is for a late start.
+      # A new clip or hand count changes the report too, but not the repository, so start the run by hand after one.
+      - name: Look for a change since the last night
+        id: change
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$EVENT" != schedule ] || [ "$age" -lt $((30 * 3600)) ]; then echo "found=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.change.outputs.found
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.change.outputs.found
+        with:
+          python-version: "3.13"
+
+      - name: Install ffmpeg and the Python packages
+        if: steps.change.outputs.found
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends ffmpeg
+          pip install -r scripts/benchmark-requirements.txt
+
+      - name: Count every clip
+        if: steps.change.outputs.found
+        env:
+          SHEEP_STORE: ${{ secrets.BENCHMARK_STORE }}
+          R2_ENDPOINT: ${{ secrets.BENCHMARK_R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.BENCHMARK_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.BENCHMARK_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python3 scripts/benchmark.py report --json benchmark.json > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.change.outputs.found
+        with:
+          name: benchmark
+          path: benchmark.json

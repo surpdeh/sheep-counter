@@ -16,6 +16,7 @@ One file per user feature. A PR that adds or changes a feature updates its file 
 - [Upgrade](./upgrade.md) covers installing a new version without losing the saved tallies.
 - [Replay a clip](./replay-a-clip.md) covers playing a video in place of the camera.
 - [Count a clip](./count-a-clip.md) covers the counting line and the tally for clips with a known answer.
+- [Score the count](./score-the-count.md) covers how far counts are from the truth, and why.
 - [Screen layouts](./screen-layouts.md) covers the approved look of every screen, including those the app cannot reach yet.
 
 ## Shape of a feature file

@@ -246,6 +246,8 @@ def original_records(store):
 def import_file(store, path, details, every, min_change):
     extension = check_format(path)
     sha, size = digest(path.open("rb"))
+    if get_json(store, f"benchmark/{sha}.json"):
+        raise DatasetError("this is a benchmark clip, so it must stay out of the training data")
     key = f"originals/{sha}{extension}"
     is_new = store.put_new(key, path)
     record = {

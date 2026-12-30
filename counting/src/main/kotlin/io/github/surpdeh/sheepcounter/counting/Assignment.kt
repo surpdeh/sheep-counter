@@ -5,7 +5,7 @@ package io.github.surpdeh.sheepcounter.counting
  *
  * Returns the column of each row, or -1. This is the Hungarian method, with shortest augmenting paths.
  */
-internal fun assign(rows: Int, columns: Int, unmatched: Double, cost: (row: Int, column: Int) -> Double): IntArray {
+fun assign(rows: Int, columns: Int, unmatched: Double, cost: (row: Int, column: Int) -> Double): IntArray {
     if (rows > columns) {
         val rowOfColumn = assign(columns, rows, unmatched) { row, column -> cost(column, row) }
         return IntArray(rows) { row -> rowOfColumn.indexOf(row) }
