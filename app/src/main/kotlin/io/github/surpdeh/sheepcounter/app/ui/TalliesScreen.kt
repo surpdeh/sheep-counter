@@ -30,10 +30,11 @@ data class SavedTallyRow(val id: Long, val savedAt: String, val tally: Tally)
 data class TalliesUiState(val tallies: List<SavedTallyRow>, val deleted: Tally? = null)
 
 @Composable
-fun TalliesScreen(state: TalliesUiState, onDelete: (id: Long) -> Unit, onUndoDelete: () -> Unit, onBack: () -> Unit) {
+fun TalliesScreen(state: TalliesUiState, onDelete: (id: Long) -> Unit, onUndoDelete: () -> Unit, onAbout: () -> Unit, onBack: () -> Unit) {
     Page(
         stringResource(R.string.saved_tallies),
         onBack,
+        action = { SecondaryButton(stringResource(R.string.about), onAbout) },
         footer = state.deleted?.let {
             { UndoNotice(stringResource(R.string.deleted_count, formatCount(it.total)), onUndoDelete) }
         },

@@ -354,11 +354,6 @@ private fun statusText(status: ReportStatus) = when (status) {
 }
 
 @Composable
-private fun Note(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
 private fun formatLength(length: Duration): String = length.toComponents { minutes, seconds, _ ->
     if (minutes > 0) {
         stringResource(R.string.duration_minutes_seconds, minutes, seconds)

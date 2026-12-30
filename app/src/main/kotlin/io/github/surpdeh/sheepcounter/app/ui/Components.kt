@@ -106,6 +106,11 @@ internal fun SecondaryButton(
 }
 
 @Composable
+internal fun Note(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
 internal fun secondaryButtonColors(container: Color = MaterialTheme.colorScheme.surfaceContainerHigh) =
     ButtonDefaults.buttonColors(
         containerColor = container,
@@ -159,6 +164,7 @@ internal fun Page(
     title: String,
     onBack: () -> Unit,
     back: PageBack = PageBack.Camera,
+    action: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
     content: LazyListScope.(isWide: Boolean) -> Unit,
 ) {
@@ -171,7 +177,7 @@ internal fun Page(
                     Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = side, vertical = if (isWide) 16.dp else 24.dp),
                 ) {
-                    item { PageHeader(title, back, onBack) }
+                    item { PageHeader(title, back, onBack, action) }
                     content(isWide)
                 }
                 if (footer != null) Box(Modifier.padding(horizontal = side, vertical = 12.dp)) { footer() }
@@ -183,10 +189,12 @@ internal fun Page(
 internal enum class PageBack(val label: Int, val description: Int) {
     Camera(R.string.camera, R.string.back_to_camera),
     Feedback(R.string.back, R.string.back_to_feedback),
+    Tallies(R.string.back, R.string.back_to_tallies),
+    About(R.string.back, R.string.back_to_about),
 }
 
 @Composable
-private fun PageHeader(title: String, back: PageBack, onBack: () -> Unit) {
+private fun PageHeader(title: String, back: PageBack, onBack: () -> Unit, action: (@Composable () -> Unit)?) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -204,5 +212,6 @@ private fun PageHeader(title: String, back: PageBack, onBack: () -> Unit) {
             Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
         )
+        action?.invoke()
     }
 }

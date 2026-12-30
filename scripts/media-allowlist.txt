@@ -94,3 +94,15 @@ app/src/testDebug/screenshots/FeedbackReports-Sideways.png  # Drawn by ScreenTes
 app/src/testDebug/screenshots/FeedbackReports-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/FeedbackReports-Upright.png  # Drawn by ScreenTest, AGPL-3.0
 app/src/testDebug/screenshots/FeedbackReports-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/About-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/About-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/About-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/About-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutComponents-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutComponents-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutComponents-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutComponents-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutLicence-Sideways.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutLicence-SidewaysLargeText.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutLicence-Upright.png  # Drawn by ScreenTest, AGPL-3.0
+app/src/testDebug/screenshots/AboutLicence-UprightLargeText.png  # Drawn by ScreenTest, AGPL-3.0
