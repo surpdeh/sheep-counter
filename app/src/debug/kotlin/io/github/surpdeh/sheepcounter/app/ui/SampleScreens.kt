@@ -42,6 +42,22 @@ private val SavedTallies = listOf(
     SavedTallyRow(1, "Wed 23 Dec, 5:20 pm", Tally(97)),
 )
 
+private const val SampleLicence = """
+                      A SAMPLE LICENCE
+                 Version 3, 19 November 2007
+
+Copyright 2026 The Sample Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  1. Redistributions of source code must keep the copyright notice above, this
+     list of conditions and the disclaimer below.
+
+THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND.
+"""
+
 /** Every state of every screen. The previews and the screenshot tests both run over this list. */
 enum class SampleScreen(internal val content: @Composable () -> Unit) {
     Counting({ SampleCounting(CountingFortySeven) }),
@@ -74,6 +90,20 @@ enum class SampleScreen(internal val content: @Composable () -> Unit) {
         SampleTallies(TalliesUiState(SavedTallies.map { if (it.id == 3L) it.copy(tally = Tally(-14, 2)) else it }, deleted = Tally(1286, -2)))
     }),
     TalliesEmpty({ SampleTallies(TalliesUiState(emptyList())) }),
+    About({ AboutScreen(AboutUiState.Overview("1.2.3", ModelFacts("YOLO26s", "Ultralytics", 640, 80, "AGPL-3.0")), AboutActions()) }),
+    AboutLicence({ AboutScreen(AboutUiState.Licence(LicenceText.Barlow, SampleLicence.lines()), AboutActions()) }),
+    AboutComponents({
+        AboutScreen(
+            AboutUiState.Components(
+                listOf(
+                    Component("Sample font", "OFL-1.1"),
+                    Component("sample.camera:camera", "1.2.3, Apache-2.0 and BSD-3-Clause"),
+                    Component("sample.group:library", "4.5.6, Apache-2.0"),
+                ),
+            ),
+            AboutActions(),
+        )
+    }),
     Feedback({
         SampleFeedback(
             FeedbackUiState.Editing(
@@ -145,7 +175,7 @@ private fun SampleCounting(state: CountingUiState) {
 
 @Composable
 private fun SampleTallies(state: TalliesUiState) {
-    TalliesScreen(state, onDelete = {}, onUndoDelete = {}, onBack = {})
+    TalliesScreen(state, onDelete = {}, onUndoDelete = {}, onAbout = {}, onBack = {})
 }
 
 @Composable

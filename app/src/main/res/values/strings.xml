@@ -68,6 +68,29 @@
     <string name="no_tallies_title">No saved tallies yet</string>
     <string name="no_tallies_body">Tap Save tally on the camera screen to keep a count here.</string>
 
+    <string name="about">About</string>
+    <string name="back_to_tallies">Back to saved tallies</string>
+    <string name="back_to_about">Back to About</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="free_software">Free software under the AGPL-3.0 licence. You may share and change it. It comes with no warranty.</string>
+    <string name="source_code">Source code</string>
+    <string name="counts_every_object">This version counts every object it labels, not only sheep.</string>
+    <string name="model_by">Model: %1$s by %2$s</string>
+    <string name="model_detail">%1$d by %1$d input, finds %2$d kinds of object, %3$s licence</string>
+    <string name="licences">Licences</string>
+    <string name="agpl_title">Sheep counter and YOLO26s</string>
+    <string name="agpl_detail">GNU Affero General Public License 3.0</string>
+    <string name="apache_title">Android and Kotlin libraries</string>
+    <string name="apache_detail">Apache License 2.0</string>
+    <string name="litert_title">LiteRT, which runs the model</string>
+    <string name="litert_detail">Apache License 2.0, and the notices of what it contains</string>
+    <string name="libyuv_title">libyuv, part of the camera library</string>
+    <string name="libyuv_detail">BSD 3-Clause License</string>
+    <string name="barlow_title">Barlow font</string>
+    <string name="barlow_detail">SIL Open Font License 1.1</string>
+    <string name="components">Everything in the app</string>
+    <string name="components_detail">Each library with its version and licence</string>
+
     <string name="send_feedback">Send feedback</string>
     <string name="feedback_question">What went wrong?</string>
     <string name="feedback_public_note">Your comment and the count data are posted publicly on GitHub.</string>

@@ -3,8 +3,14 @@
 An open-source Android app that counts sheep live from the phone camera.
 
 It opens to the camera, draws a box around each animal, and adds to a tally as
-they pass a counting point in the middle of the view. It is at the skeleton stage:
-the app only shows a placeholder screen. See issue #1 for the plan.
+they pass a counting point in the middle of the view. This version counts every
+object it labels, not only sheep, and misses many sheep in a dense mob. See issue #1
+for the plan.
+
+## Install
+
+Get the APK from [Releases](https://github.com/surpdeh/sheep-counter/releases).
+It needs Android 10 or later. To publish a version, see [docs/release.md](docs/release.md).
 
 ## Build
 

@@ -25,6 +25,7 @@ bash scripts/replay.sh track build/clips/*.mp4             # follow each animal,
 bash scripts/replay.sh recount sheep-….jsonl               # count a recording of the app again, see docs/recording.md
 bash scripts/replay-on-device.sh clip.mp4                 # show a clip in place of the camera (phone or emulator)
 bash scripts/check-release.sh                             # no replay entry point or test service in the release app
+bash scripts/build-signed.sh 0.1.0 app.apk                # signed release app, needs a key, see docs/release.md
 node backend/feedback/scripts/serve-local.mjs --key K --issues F.json # feedback service on this computer, see its README
 python3 scripts/desktop-reference.py                      # what the desktop models find, see docs/detection.md
 python3 scripts/camera_flow.py                            # camera states; clears the app's data, needs an emulator
@@ -50,7 +51,8 @@ python3 scripts/camera_flow.py                            # camera states; clear
 - Screens take a state object and callbacks. Every state is listed in `SampleScreen`, which feeds the previews and the
   screenshot tests. A new state goes there, and its screenshots go in `scripts/media-allowlist.txt`.
 - The app never vibrates or gives other haptic feedback when sheep move or are counted. Roger ruled it out, so do not add it, not even as an option.
-- Versions live in `gradle/libs.versions.toml`. `minSdk` is 29 (Android 10). The reference phone is a Galaxy S22 Ultra.
+- The app's version is `appVersion` in `gradle.properties`. A tag `v` plus that version publishes it, see `docs/release.md`.
+- Versions of dependencies live in `gradle/libs.versions.toml`. `minSdk` is 29 (Android 10). The reference phone is a Galaxy S22 Ultra.
 
 ## Privacy
 
@@ -66,7 +68,7 @@ python3 scripts/camera_flow.py                            # camera states; clear
 ## Licence
 
 The project is AGPL-3.0. Every dependency that ships in the app must be compatible with it.
-Say which licence a new dependency has in the PR.
+Say which licence a new dependency has in the PR. The build stops until it is in the table in `app/build.gradle.kts`.
 
 ## Workflow
 

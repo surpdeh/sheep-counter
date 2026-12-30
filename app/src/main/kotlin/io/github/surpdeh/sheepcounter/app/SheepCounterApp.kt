@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.surpdeh.sheepcounter.app.ui.CountingActions
+import io.github.surpdeh.sheepcounter.app.ui.LicenceText
 import io.github.surpdeh.sheepcounter.app.ui.SavedTallyRow
 import io.github.surpdeh.sheepcounter.app.ui.TalliesScreen
 import io.github.surpdeh.sheepcounter.app.ui.TalliesUiState
@@ -29,11 +30,10 @@ import io.github.surpdeh.sheepcounter.feedback.FeedbackOwner
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
-private enum class AppPage { Camera, Tallies, Feedback, ChooseRecording, Reports }
+private enum class AppPage { Camera, Tallies, Feedback, ChooseRecording, Reports, About, Licence, Components }
 
 /**
- * Switches between [countingScreen], which shows [count], the saved tallies and the feedback. [isRecorderIdle] is false from
- * the start of a recording until its files are complete.
+ * [isRecorderIdle] is false from the start of a recording until its files are complete.
  */
 @Composable
 internal fun SheepCounterApp(
@@ -49,27 +49,52 @@ internal fun SheepCounterApp(
     }
     val screens = rememberSaveableStateHolder()
     var page by rememberSaveable { mutableStateOf(AppPage.Camera) }
+    var licence by rememberSaveable { mutableStateOf(LicenceText.App) }
     LaunchedEffect(isRecorderIdle) { form.onRecorderChange(isRecorderIdle) }
     LifecycleResumeEffect(feedback) {
         feedback.schedule()
         onPauseOrDispose {}
     }
-    val toCamera = {
-        saved.forgetDeleted()
-        page = AppPage.Camera
+    val back = {
+        when (page) {
+            AppPage.ChooseRecording -> page = AppPage.Feedback
+            AppPage.About -> page = AppPage.Tallies
+            AppPage.Licence, AppPage.Components -> page = AppPage.About
+            else -> {
+                saved.forgetDeleted()
+                page = AppPage.Camera
+            }
+        }
     }
-    BackHandler(enabled = page != AppPage.Camera) { if (page == AppPage.ChooseRecording) page = AppPage.Feedback else toCamera() }
+    BackHandler(enabled = page != AppPage.Camera, back)
     when (page) {
-        AppPage.Tallies -> SavedTalliesScreen(saved, onBack = toCamera)
+        AppPage.Tallies -> SavedTalliesScreen(
+            saved,
+            onAbout = {
+                saved.forgetDeleted()
+                page = AppPage.About
+            },
+            onBack = back,
+        )
+        AppPage.About -> AboutPage(
+            onShowLicence = {
+                licence = it
+                page = AppPage.Licence
+            },
+            onShowComponents = { page = AppPage.Components },
+            onBack = back,
+        )
+        AppPage.Licence -> LicencePage(licence, back)
+        AppPage.Components -> ComponentsPage(back)
         AppPage.Feedback -> FeedbackPage(
             form,
             feedback,
             onChooseRecording = { page = AppPage.ChooseRecording },
             onShowReports = { page = AppPage.Reports },
-            onBack = toCamera,
+            onBack = back,
         )
-        AppPage.ChooseRecording -> ChooseRecordingPage(form, onBack = { page = AppPage.Feedback })
-        AppPage.Reports -> ReportsPage(form, feedback, onBack = toCamera)
+        AppPage.ChooseRecording -> ChooseRecordingPage(form, back)
+        AppPage.Reports -> ReportsPage(form, feedback, back)
         // Keeps what the screen remembers while another page is open, such as that it has asked for the camera.
         AppPage.Camera -> screens.SaveableStateProvider("counting") {
             val notice by saved.notice.collectAsState()
@@ -104,7 +129,7 @@ private fun SaveNotice.text() = when (this) {
 }
 
 @Composable
-private fun SavedTalliesScreen(saved: SavedTallies, onBack: () -> Unit) {
+private fun SavedTalliesScreen(saved: SavedTallies, onAbout: () -> Unit, onBack: () -> Unit) {
     val list by saved.list.collectAsState()
     val context = LocalContext.current
     val now = rememberNow()
@@ -117,6 +142,7 @@ private fun SavedTalliesScreen(saved: SavedTallies, onBack: () -> Unit) {
         TalliesUiState(rows, list.deleted?.tally),
         onDelete = { id -> list.tallies.find { it.id == id }?.let(saved::delete) },
         onUndoDelete = saved::undoDelete,
+        onAbout = onAbout,
         onBack = onBack,
     )
 }

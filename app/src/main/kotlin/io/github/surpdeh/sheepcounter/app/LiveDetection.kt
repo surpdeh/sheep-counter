@@ -51,7 +51,7 @@ class LiveDetection(application: Application, saved: SavedStateHandle) : Android
             override val thermalStatus get() = power.currentThermalStatus
         },
         detector = { DetectorName(YoloModel.YOLO26S.name.lowercase(), speed?.processor.orEmpty()) },
-        appVersion = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
+        appVersion = application.versionName(),
         scope = viewModelScope,
     )
 
