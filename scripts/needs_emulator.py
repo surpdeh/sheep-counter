@@ -34,6 +34,7 @@ UNRELATED = [
     ".github/workflows/dataset.yml",
     ".github/workflows/feedback-service.yml",
     ".github/workflows/live-emulator.yml",
+    ".github/workflows/release.yml",
     "scripts/*dataset*",
     "scripts/*labels*",
     "scripts/*review*",
