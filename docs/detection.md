@@ -36,7 +36,8 @@ box edges are within 2% of the picture's size, and the confidence is within 0.1.
 
 ## Measure a phone
 
-Each pull request has a **Benchmark APK** link. It installs beside the app as "Sheep benchmark".
+Run the [benchmark-apk workflow](https://github.com/surpdeh/sheep-counter/actions/workflows/benchmark-apk.yml) on the branch to
+measure. The run's page then has the APK for 14 days. It installs beside the app as "Sheep benchmark".
 
 1. Unplug the phone, and close other apps.
 2. Open Sheep benchmark, allow the camera, and stand the phone up with a view of some objects.

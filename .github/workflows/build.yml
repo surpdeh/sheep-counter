@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apk-url: ${{ steps.apk.outputs.artifact-url }}
-      benchmark-url: ${{ steps.benchmark.outputs.artifact-url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,6 +30,7 @@ jobs:
           python3 scripts/test_check_media.py -v
           python3 scripts/test_pr_report.py -v
           python3 scripts/test_needs_emulator.py -v
+          python3 scripts/test_prune_artifacts.py -v
           python3 .claude/skills/verify-sheep-counter/test_drive.py -v
 
       - name: Media check
@@ -86,7 +86,7 @@ jobs:
           path: build/evidence/verify
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Name the APK
         if: ${{ !cancelled() }}
@@ -95,8 +95,6 @@ jobs:
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           if [ -f "$apk" ]; then cp "$apk" "sheep-counter-${COMMIT::7}-debug.apk"; fi
-          benchmark=app/build/outputs/apk/benchmark/app-benchmark.apk
-          if [ -f "$benchmark" ]; then cp "$benchmark" "sheep-counter-${COMMIT::7}-benchmark.apk"; fi
 
       - name: Upload the APK
         id: apk
@@ -107,18 +105,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
-
-      - name: Upload the benchmark APK
-        id: benchmark
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: sheep-counter-*-benchmark.apk
-          archive: false
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload test and lint reports
         if: ${{ !cancelled() }}
@@ -131,7 +118,7 @@ jobs:
             */build/outputs/roborazzi/
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
   # Emulator minutes are most of what this repository uses, so runs that cannot tell anything new are skipped.
   scope:
@@ -250,7 +237,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload the recording
         id: recording
@@ -261,7 +248,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload the replay recording
         id: replay
@@ -272,7 +259,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload the detection recording
         id: detection
@@ -283,7 +270,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload the level 2 proof
         if: ${{ !cancelled() }}
@@ -293,7 +280,7 @@ jobs:
           path: build/evidence/verify
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload the camera recording
         id: camera
@@ -304,7 +291,7 @@ jobs:
           archive: false
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload emulator results
         if: ${{ !cancelled() }}
@@ -316,7 +303,7 @@ jobs:
             */build/reports/androidTests/
           if-no-files-found: ignore
           overwrite: true
-          retention-days: 30
+          retention-days: 3
 
   report:
     needs: [build, scope, emulator]
@@ -347,7 +334,6 @@ jobs:
           RECORDING_URL: ${{ needs.emulator.outputs.recording-url }}
           REPLAY_URL: ${{ needs.emulator.outputs.replay-url }}
           DETECTION_URL: ${{ needs.emulator.outputs.detection-url }}
-          BENCHMARK_URL: ${{ needs.build.outputs.benchmark-url }}
           CAMERA_URL: ${{ needs.emulator.outputs.camera-url }}
         run: |
           mkdir -p results
@@ -367,3 +353,26 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report.md >/dev/null
           fi
+
+  # Each run uploads about 130 MB. Only the newest run of a branch keeps its files, until its pull request closes.
+  # .github/workflows/prune-artifacts.yml deletes the rest.
+  prune:
+    needs: [build, emulator, report]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Delete the files that this run replaces
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/prune_artifacts.py "$BRANCH" "$GITHUB_RUN_ID"

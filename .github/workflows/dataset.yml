@@ -48,3 +48,4 @@ jobs:
         with:
           name: label-review
           path: build/review-demo
+          retention-days: 3
