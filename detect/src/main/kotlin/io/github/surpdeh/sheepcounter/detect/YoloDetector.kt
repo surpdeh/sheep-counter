@@ -16,8 +16,14 @@ import io.github.surpdeh.sheepcounter.counting.Detection
 import io.github.surpdeh.sheepcounter.counting.Detector
 
 /** The stock models, which know the 80 COCO labels. `detect/build.gradle.kts` fetches them. */
-enum class YoloModel(internal val asset: String) {
-    YOLO26S("yolo26s_w8a32.tflite"),
+enum class YoloModel(internal val asset: String, val title: String) {
+    YOLO26S("yolo26s_w8a32.tflite", "YOLO26s"),
+    ;
+
+    val maker get() = "Ultralytics"
+    val licence get() = "AGPL-3.0"
+    val labelCount get() = 80
+    val inputSize get() = 640
 }
 
 enum class Processor(internal val accelerator: Accelerator) {
@@ -32,17 +38,18 @@ data class DetectionTime(val prepareNanos: Long, val modelNanos: Long, val readN
 /** Runs a YOLO model with LiteRT. Not safe to use on two threads at once. */
 class YoloDetector private constructor(
     val processor: Processor,
+    private val inputSize: Int,
     labels: List<String>,
     private val compiled: CompiledModel,
 ) : Detector<BitmapFrame>, AutoCloseable {
     private val inputs = compiled.createInputBuffers()
     private val outputs = compiled.createOutputBuffers()
-    private val output = YoloOutput(labels, INPUT_SIZE)
+    private val output = YoloOutput(labels, inputSize)
 
-    private val picture = Bitmap.createBitmap(INPUT_SIZE, INPUT_SIZE, Bitmap.Config.ARGB_8888)
+    private val picture = Bitmap.createBitmap(inputSize, inputSize, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(picture)
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
+    private val pixels = IntArray(inputSize * inputSize)
     private val channels = FloatArray(3 * pixels.size)
 
     /** False when the CPU runs some steps that the GPU cannot, which costs time. */
@@ -54,7 +61,7 @@ class YoloDetector private constructor(
 
     override fun detect(frame: BitmapFrame): List<Detection> {
         val start = System.nanoTime()
-        val letterbox = Letterbox(frame.width, frame.height, INPUT_SIZE)
+        val letterbox = Letterbox(frame.width, frame.height, inputSize)
         prepare(frame.bitmap, letterbox)
         val prepared = System.nanoTime()
         inputs.single().writeFloat(channels)
@@ -71,7 +78,7 @@ class YoloDetector private constructor(
         canvas.drawColor(BAR_COLOUR)
         val area = RectF(letterbox.left, letterbox.top, letterbox.left + letterbox.width, letterbox.top + letterbox.height)
         canvas.drawBitmap(bitmap, null, area, smooth)
-        picture.getPixels(pixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, INPUT_SIZE)
+        picture.getPixels(pixels, 0, inputSize, 0, 0, inputSize, inputSize)
         val green = pixels.size
         val blue = 2 * pixels.size
         for (i in pixels.indices) {
@@ -90,7 +97,6 @@ class YoloDetector private constructor(
 
     companion object {
         private const val TAG = "YoloDetector"
-        private const val INPUT_SIZE = 640
         private val BAR_COLOUR = Color.rgb(114, 114, 114)
 
         /** Uses the GPU when the phone's GPU can run the model, and the CPU otherwise. Takes up to a few seconds. */
@@ -118,7 +124,7 @@ class YoloDetector private constructor(
             val labels = context.assets.open("${model.asset}.labels.txt").bufferedReader().use { it.readLines() }
             val compiled = CompiledModel.create(context.assets, model.asset, options)
             val detector = try {
-                YoloDetector(processor, labels, compiled)
+                YoloDetector(processor, model.inputSize, labels, compiled)
             } catch (e: LiteRtException) {
                 compiled.close()
                 throw e

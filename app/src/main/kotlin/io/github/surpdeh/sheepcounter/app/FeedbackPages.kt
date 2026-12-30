@@ -145,7 +145,7 @@ private fun rememberTimeText(): (Instant) -> String {
     }
 }
 
-private fun Context.openPage(url: String) {
+internal fun Context.openPage(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (e: ActivityNotFoundException) {
